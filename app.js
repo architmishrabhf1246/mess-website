@@ -34,6 +34,7 @@
   const googleSetupForm = document.getElementById('googleSetupForm');
   const closeGoogleSetupBtn = document.getElementById('closeGoogleSetupBtn');
   const currentOriginCode = document.getElementById('currentOriginCode');
+  const copyOriginBtn = document.getElementById('copyOriginBtn');
   const googleClientIdInput = document.getElementById('googleClientIdInput');
   const clearGoogleClientIdBtn = document.getElementById('clearGoogleClientIdBtn');
 
@@ -315,15 +316,22 @@
         client_id: clientId,
         callback: handleGoogleCredentialResponse,
         auto_select: false,
-        cancel_on_tap_outside: true
+        cancel_on_tap_outside: true,
+        error_callback: () => {
+          showLoginError('Google Sign-In failed. Check that this origin is authorized in Google Cloud Console.');
+        }
       });
+      const btnWidth = Math.min(
+        380,
+        Math.max(240, (googleBtnContainer.parentElement && googleBtnContainer.parentElement.clientWidth) || 360)
+      );
       googleBtnContainer.innerHTML = '';
       window.google.accounts.id.renderButton(googleBtnContainer, {
         theme: 'outline',
         size: 'large',
         shape: 'rectangular',
         text: 'continue_with',
-        width: 390
+        width: btnWidth
       });
       googleInitializedForClientId = clientId;
     }
@@ -908,6 +916,17 @@
 
   closeGoogleSetupBtn.addEventListener('click', () => googleSetupDialog.close());
 
+  copyOriginBtn.addEventListener('click', async () => {
+    const originText = currentOriginCode.textContent || '';
+    if (!originText) return;
+    try {
+      await navigator.clipboard.writeText(originText);
+      showToast('Origin copied to clipboard');
+    } catch {
+      showToast(`Origin: ${originText}`);
+    }
+  });
+
   clearGoogleClientIdBtn.addEventListener('click', () => {
     localStorage.removeItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY);
     googleClientIdInput.value = '';
@@ -920,6 +939,10 @@
   googleSetupForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const clientId = googleClientIdInput.value.trim();
+    if (clientId && !clientId.endsWith('.apps.googleusercontent.com')) {
+      showToast('Client ID usually ends with .apps.googleusercontent.com');
+      return;
+    }
     if (clientId) {
       localStorage.setItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY, clientId);
     } else {

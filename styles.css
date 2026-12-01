@@ -584,6 +584,8 @@ button {
 }
 
 input[type='text'],
+input[type='email'],
+input[type='password'],
 input[type='number'],
 input[type='search'],
 input[type='date'],
@@ -975,27 +977,40 @@ select:focus {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: 24px 16px;
+  padding: 28px 16px;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(15, 118, 110, 0.09), transparent 42%),
+    radial-gradient(circle at 85% 85%, rgba(217, 119, 6, 0.07), transparent 42%),
+    var(--bg);
 }
 
 .login-card {
   width: 100%;
-  max-width: 450px;
-  padding: 28px;
+  max-width: 440px;
+  padding: 30px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
+  border-radius: 18px;
+  box-shadow: 0 18px 44px rgba(28, 25, 23, 0.08), 0 2px 8px rgba(28, 25, 23, 0.04);
 }
 
 .login-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+}
+
+.login-brand .brand-mark {
+  width: 46px;
+  height: 46px;
+  font-size: 1.3rem;
+  box-shadow: 0 6px 16px rgba(15, 118, 110, 0.25);
 }
 
 .login-brand h1 {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
@@ -1009,6 +1024,7 @@ select:focus {
 .google-btn-slot {
   display: flex;
   justify-content: center;
+  min-height: 44px;
 }
 
 .google-btn-slot[hidden] {
@@ -1020,26 +1036,29 @@ select:focus {
   border: 1px solid var(--border-strong);
   color: var(--text);
   font-weight: 600;
-  padding: 10px 16px;
+  padding: 11px 16px;
+  gap: 10px;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.05);
 }
 
 .btn-google:hover {
   background: var(--surface-subtle);
   border-color: #a8a29e;
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.08);
 }
 
-.google-g {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  font-weight: 800;
-  font-size: 0.85rem;
-  background: conic-gradient(from -45deg, #ea4335 110deg, #4285f4 90deg 180deg, #34a853 180deg 270deg, #fbbc05 270deg);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.google-svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.origin-copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .center-hint {
