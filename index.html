@@ -12,12 +12,12 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=8" />
+    <link rel="stylesheet" href="styles.css?v=9" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script defer src="config.js?v=8"></script>
-    <script defer src="authEngine.js?v=8"></script>
-    <script defer src="creditEngine.js?v=8"></script>
-    <script defer src="app.js?v=8"></script>
+    <script defer src="config.js?v=9"></script>
+    <script defer src="authEngine.js?v=9"></script>
+    <script defer src="creditEngine.js?v=9"></script>
+    <script defer src="app.js?v=9"></script>
   </head>
   <body>
     <!-- Login View -->
@@ -292,6 +292,19 @@
           </div>
 
           <div class="checklist-container" id="checklistContainer"></div>
+
+          <div class="checklist-pager" id="checklistPager" hidden>
+            <button type="button" class="btn btn-small btn-ghost" id="prevChecklistPageBtn" aria-label="Previous 3 items">
+              ‹ Prev
+            </button>
+            <div class="pager-mid">
+              <div class="pager-dots" id="checklistPagerDots" aria-label="Food item pages"></div>
+              <span class="pager-label" id="checklistPagerLabel">1 / 1</span>
+            </div>
+            <button type="button" class="btn btn-small btn-ghost" id="nextChecklistPageBtn" aria-label="Next 3 items">
+              Next ›
+            </button>
+          </div>
         </section>
 
         <!-- Right Column: Add Item + Log -->

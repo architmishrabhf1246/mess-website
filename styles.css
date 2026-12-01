@@ -473,11 +473,81 @@ h3,
   color: #fff;
 }
 
-/* Checklist Items */
+/* Checklist Items (3 per swipeable page) */
 .checklist-container {
+  display: flex;
+  flex-direction: row;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.checklist-container::-webkit-scrollbar {
+  display: none;
+}
+
+.checklist-container .empty-state {
+  flex: 0 0 100%;
+  width: 100%;
+}
+
+.checklist-page {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.checklist-pager {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pager-mid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pager-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pager-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  border: 0;
+  padding: 0;
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: width 0.15s ease, background-color 0.15s ease;
+}
+
+.pager-dot.active {
+  width: 18px;
+  background: var(--accent);
+}
+
+.pager-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .meal-row {

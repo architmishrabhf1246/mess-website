@@ -4,11 +4,16 @@
   const CE = window.CreditEngine;
   const AE = window.AuthEngine;
 
+  const ITEMS_PER_PAGE = 3;
+
   let currentAccount = null;
   let state = null;
   let selectedDate = CE.getDateKey(new Date());
   let activeCategory = 'All';
   let searchQuery = '';
+  let currentChecklistPage = 0;
+  let totalChecklistPages = 1;
+  let checklistScrollTimer = null;
   let logScope = 'date'; // 'date' | 'month'
   let quotaFormOpen = true;
   let toastTimer = null;
@@ -87,6 +92,11 @@
   const jumpToAddBtn = document.getElementById('jumpToAddBtn');
   const categoryFilterBar = document.getElementById('categoryFilterBar');
   const checklistContainer = document.getElementById('checklistContainer');
+  const checklistPager = document.getElementById('checklistPager');
+  const prevChecklistPageBtn = document.getElementById('prevChecklistPageBtn');
+  const checklistPagerDots = document.getElementById('checklistPagerDots');
+  const checklistPagerLabel = document.getElementById('checklistPagerLabel');
+  const nextChecklistPageBtn = document.getElementById('nextChecklistPageBtn');
 
   const addItemForm = document.getElementById('addItemForm');
   const itemNameInput = document.getElementById('itemNameInput');
@@ -586,11 +596,174 @@
       btn.textContent = cat;
       btn.addEventListener('click', () => {
         activeCategory = cat;
+        currentChecklistPage = 0;
         renderCategoryPills();
         renderChecklist();
       });
       categoryFilterBar.appendChild(btn);
     }
+  }
+
+  function buildMealRow(item) {
+    const count = CE.getItemCountForDate(state, item.id, selectedDate);
+    const isChecked = count > 0;
+
+    const row = document.createElement('div');
+    row.className = `meal-row${isChecked ? ' checked' : ''}`;
+
+    const label = document.createElement('label');
+    label.className = 'meal-check-label';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'meal-checkbox';
+    checkbox.checked = isChecked;
+    checkbox.setAttribute('aria-label', `Check ${item.name} (${CE.formatCredits(item.rate)} credits)`);
+    checkbox.addEventListener('change', () => {
+      const next = CE.toggleMealCheckedForDate(
+        state,
+        item.id,
+        checkbox.checked,
+        selectedDate,
+        new Date()
+      );
+      saveState(next);
+      render();
+      showToast(
+        checkbox.checked
+          ? `Deducted ${CE.formatCredits(item.rate)} for ${item.name}`
+          : `Restored ${CE.formatCredits(item.rate)} for ${item.name}`
+      );
+    });
+
+    const info = document.createElement('div');
+    info.className = 'meal-info';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'meal-name';
+    nameEl.textContent = item.name;
+
+    const subEl = document.createElement('span');
+    subEl.className = 'meal-sub';
+    const catSpan = document.createElement('span');
+    catSpan.className = 'meal-cat';
+    catSpan.textContent = item.category;
+    subEl.appendChild(catSpan);
+
+    if (isChecked) {
+      const totalForItem = CE.roundCredits(item.rate * count);
+      const dedSpan = document.createElement('span');
+      dedSpan.textContent = `-${CE.formatCredits(totalForItem)} on ${formatFriendlyDate(selectedDate)}`;
+      subEl.appendChild(dedSpan);
+    }
+
+    info.append(nameEl, subEl);
+    label.append(checkbox, info);
+
+    const actions = document.createElement('div');
+    actions.className = 'meal-actions';
+
+    const rateTag = document.createElement('span');
+    rateTag.className = 'rate-tag';
+    rateTag.textContent = `${CE.formatCredits(item.rate)} cr`;
+    actions.appendChild(rateTag);
+
+    if (isChecked) {
+      const stepper = document.createElement('div');
+      stepper.className = 'qty-stepper';
+
+      const minusBtn = document.createElement('button');
+      minusBtn.type = 'button';
+      minusBtn.className = 'qty-btn';
+      minusBtn.title = 'Remove one serving';
+      minusBtn.textContent = '−';
+      minusBtn.addEventListener('click', () => {
+        const next = CE.unlogLatestMealForDate(state, item.id, selectedDate, new Date());
+        saveState(next);
+        render();
+      });
+
+      const qtyVal = document.createElement('span');
+      qtyVal.className = 'qty-count';
+      qtyVal.textContent = `×${count}`;
+
+      const plusBtn = document.createElement('button');
+      plusBtn.type = 'button';
+      plusBtn.className = 'qty-btn';
+      plusBtn.title = 'Add another serving';
+      plusBtn.textContent = '+';
+      plusBtn.addEventListener('click', () => {
+        const next = CE.logMealForDate(state, item.id, selectedDate, new Date());
+        saveState(next);
+        render();
+      });
+
+      stepper.append(minusBtn, qtyVal, plusBtn);
+      actions.appendChild(stepper);
+    }
+
+    const rowTools = document.createElement('div');
+    rowTools.className = 'row-tools';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn-icon';
+    editBtn.title = 'Edit item';
+    editBtn.setAttribute('aria-label', `Edit ${item.name}`);
+    editBtn.textContent = '✎';
+    editBtn.addEventListener('click', () => openEditDialog(item));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-icon danger';
+    delBtn.title = 'Delete food item';
+    delBtn.setAttribute('aria-label', `Delete ${item.name}`);
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', () => {
+      const next = CE.deleteFoodItem(state, item.id, new Date());
+      saveState(next);
+      render();
+      showToast(`Removed "${item.name}" from saved items`);
+    });
+
+    rowTools.append(editBtn, delBtn);
+    actions.appendChild(rowTools);
+
+    row.append(label, actions);
+    return row;
+  }
+
+  function updateChecklistPagerUI() {
+    if (totalChecklistPages <= 1) {
+      checklistPager.hidden = true;
+      return;
+    }
+    checklistPager.hidden = false;
+    prevChecklistPageBtn.disabled = currentChecklistPage <= 0;
+    nextChecklistPageBtn.disabled = currentChecklistPage >= totalChecklistPages - 1;
+    checklistPagerLabel.textContent = `${currentChecklistPage + 1} / ${totalChecklistPages}`;
+
+    checklistPagerDots.innerHTML = '';
+    for (let i = 0; i < totalChecklistPages; i++) {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = `pager-dot${i === currentChecklistPage ? ' active' : ''}`;
+      dot.setAttribute('aria-label', `Page ${i + 1} of ${totalChecklistPages}`);
+      dot.addEventListener('click', () => goToChecklistPage(i));
+      checklistPagerDots.appendChild(dot);
+    }
+  }
+
+  function goToChecklistPage(pageIdx) {
+    currentChecklistPage = Math.max(0, Math.min(totalChecklistPages - 1, pageIdx));
+    const width = checklistContainer.clientWidth || 0;
+    if (width > 0) {
+      checklistContainer.scrollTo({
+        left: currentChecklistPage * width,
+        behavior: 'smooth'
+      });
+    }
+    updateChecklistPagerUI();
   }
 
   function renderChecklist() {
@@ -604,6 +777,9 @@
     checklistContainer.innerHTML = '';
 
     if (state.foodItems.length === 0) {
+      totalChecklistPages = 1;
+      currentChecklistPage = 0;
+      updateChecklistPagerUI();
       const empty = document.createElement('div');
       empty.className = 'empty-state';
       const title = document.createElement('strong');
@@ -617,6 +793,9 @@
     }
 
     if (filtered.length === 0) {
+      totalChecklistPages = 1;
+      currentChecklistPage = 0;
+      updateChecklistPagerUI();
       const empty = document.createElement('div');
       empty.className = 'empty-state';
       empty.textContent = 'No food items match your current filter.';
@@ -624,134 +803,30 @@
       return;
     }
 
-    for (const item of filtered) {
-      const count = CE.getItemCountForDate(state, item.id, selectedDate);
-      const isChecked = count > 0;
-
-      const row = document.createElement('div');
-      row.className = `meal-row${isChecked ? ' checked' : ''}`;
-
-      const label = document.createElement('label');
-      label.className = 'meal-check-label';
-
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.className = 'meal-checkbox';
-      checkbox.checked = isChecked;
-      checkbox.setAttribute('aria-label', `Check ${item.name} (${CE.formatCredits(item.rate)} credits)`);
-      checkbox.addEventListener('change', () => {
-        const next = CE.toggleMealCheckedForDate(
-          state,
-          item.id,
-          checkbox.checked,
-          selectedDate,
-          new Date()
-        );
-        saveState(next);
-        render();
-        showToast(
-          checkbox.checked
-            ? `Deducted ${CE.formatCredits(item.rate)} for ${item.name}`
-            : `Restored ${CE.formatCredits(item.rate)} for ${item.name}`
-        );
-      });
-
-      const info = document.createElement('div');
-      info.className = 'meal-info';
-
-      const nameEl = document.createElement('span');
-      nameEl.className = 'meal-name';
-      nameEl.textContent = item.name;
-
-      const subEl = document.createElement('span');
-      subEl.className = 'meal-sub';
-      const catSpan = document.createElement('span');
-      catSpan.className = 'meal-cat';
-      catSpan.textContent = item.category;
-      subEl.appendChild(catSpan);
-
-      if (isChecked) {
-        const totalForItem = CE.roundCredits(item.rate * count);
-        const dedSpan = document.createElement('span');
-        dedSpan.textContent = `-${CE.formatCredits(totalForItem)} on ${formatFriendlyDate(selectedDate)}`;
-        subEl.appendChild(dedSpan);
-      }
-
-      info.append(nameEl, subEl);
-      label.append(checkbox, info);
-
-      const actions = document.createElement('div');
-      actions.className = 'meal-actions';
-
-      const rateTag = document.createElement('span');
-      rateTag.className = 'rate-tag';
-      rateTag.textContent = `${CE.formatCredits(item.rate)} cr`;
-      actions.appendChild(rateTag);
-
-      if (isChecked) {
-        const stepper = document.createElement('div');
-        stepper.className = 'qty-stepper';
-
-        const minusBtn = document.createElement('button');
-        minusBtn.type = 'button';
-        minusBtn.className = 'qty-btn';
-        minusBtn.title = 'Remove one serving';
-        minusBtn.textContent = '−';
-        minusBtn.addEventListener('click', () => {
-          const next = CE.unlogLatestMealForDate(state, item.id, selectedDate, new Date());
-          saveState(next);
-          render();
-        });
-
-        const qtyVal = document.createElement('span');
-        qtyVal.className = 'qty-count';
-        qtyVal.textContent = `×${count}`;
-
-        const plusBtn = document.createElement('button');
-        plusBtn.type = 'button';
-        plusBtn.className = 'qty-btn';
-        plusBtn.title = 'Add another serving';
-        plusBtn.textContent = '+';
-        plusBtn.addEventListener('click', () => {
-          const next = CE.logMealForDate(state, item.id, selectedDate, new Date());
-          saveState(next);
-          render();
-        });
-
-        stepper.append(minusBtn, qtyVal, plusBtn);
-        actions.appendChild(stepper);
-      }
-
-      const rowTools = document.createElement('div');
-      rowTools.className = 'row-tools';
-
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'btn btn-icon';
-      editBtn.title = 'Edit item';
-      editBtn.setAttribute('aria-label', `Edit ${item.name}`);
-      editBtn.textContent = '✎';
-      editBtn.addEventListener('click', () => openEditDialog(item));
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-icon danger';
-      delBtn.title = 'Delete food item';
-      delBtn.setAttribute('aria-label', `Delete ${item.name}`);
-      delBtn.textContent = '×';
-      delBtn.addEventListener('click', () => {
-        const next = CE.deleteFoodItem(state, item.id, new Date());
-        saveState(next);
-        render();
-        showToast(`Removed "${item.name}" from saved items`);
-      });
-
-      rowTools.append(editBtn, delBtn);
-      actions.appendChild(rowTools);
-
-      row.append(label, actions);
-      checklistContainer.appendChild(row);
+    totalChecklistPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
+    if (currentChecklistPage >= totalChecklistPages) {
+      currentChecklistPage = totalChecklistPages - 1;
     }
+
+    for (let i = 0; i < filtered.length; i += ITEMS_PER_PAGE) {
+      const pageEl = document.createElement('div');
+      pageEl.className = 'checklist-page';
+      const slice = filtered.slice(i, i + ITEMS_PER_PAGE);
+      for (const item of slice) {
+        pageEl.appendChild(buildMealRow(item));
+      }
+      checklistContainer.appendChild(pageEl);
+    }
+
+    // Preserve active swipe page across re-renders without smooth animation jump
+    requestAnimationFrame(() => {
+      const width = checklistContainer.clientWidth || 0;
+      if (width > 0) {
+        checklistContainer.scrollLeft = currentChecklistPage * width;
+      }
+    });
+
+    updateChecklistPagerUI();
   }
 
   function renderLogs() {
@@ -1042,6 +1117,7 @@
       saveState(next);
       addItemForm.reset();
       itemCategorySelect.value = category;
+      currentChecklistPage = 0;
       render();
       itemNameInput.focus();
       showToast(
@@ -1081,7 +1157,32 @@
 
   itemSearchInput.addEventListener('input', () => {
     searchQuery = itemSearchInput.value;
+    currentChecklistPage = 0;
     renderChecklist();
+  });
+
+  prevChecklistPageBtn.addEventListener('click', () => {
+    goToChecklistPage(currentChecklistPage - 1);
+  });
+
+  nextChecklistPageBtn.addEventListener('click', () => {
+    goToChecklistPage(currentChecklistPage + 1);
+  });
+
+  checklistContainer.addEventListener('scroll', () => {
+    if (totalChecklistPages <= 1) return;
+    if (checklistScrollTimer) clearTimeout(checklistScrollTimer);
+    checklistScrollTimer = setTimeout(() => {
+      const width = checklistContainer.clientWidth || 1;
+      const detected = Math.max(
+        0,
+        Math.min(totalChecklistPages - 1, Math.round(checklistContainer.scrollLeft / width))
+      );
+      if (detected !== currentChecklistPage) {
+        currentChecklistPage = detected;
+        updateChecklistPagerUI();
+      }
+    }, 60);
   });
 
   logScopeDateBtn.addEventListener('click', () => {
