@@ -908,11 +908,20 @@
   });
 
   googleFallbackBtn.addEventListener('click', () => {
+    const clientId = getGoogleClientId();
+    if (clientId) {
+      if (!initGoogleSignIn()) {
+        showLoginError(
+          'Google Sign-In could not load (check internet or ad/tracker blocker), or use email sign-in below.'
+        );
+      }
+      return;
+    }
     currentOriginCode.textContent =
       window.location.origin && window.location.origin !== 'null'
         ? window.location.origin
         : 'http://127.0.0.1:4173';
-    googleClientIdInput.value = getGoogleClientId();
+    googleClientIdInput.value = '';
     googleSetupDialog.showModal();
   });
 
@@ -1150,12 +1159,15 @@
   setInterval(() => checkMonthRollover(true), 60000);
 
   // Wait for Google GIS script if configured
+  window.onGoogleLibraryLoad = () => {
+    if (!loginView.hidden) initGoogleSignIn();
+  };
   let gisTries = 0;
   const gisPoller = setInterval(() => {
     gisTries += 1;
     if (!loginView.hidden && initGoogleSignIn()) {
       clearInterval(gisPoller);
-    } else if (gisTries >= 25) {
+    } else if (gisTries >= 50) {
       clearInterval(gisPoller);
     }
   }, 200);
