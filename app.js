@@ -23,6 +23,7 @@
   const googleStatusHint = document.getElementById('googleStatusHint');
   const emailLoginForm = document.getElementById('emailLoginForm');
   const loginEmailInput = document.getElementById('loginEmailInput');
+  const optionalLoginFields = document.getElementById('optionalLoginFields');
   const loginNameInput = document.getElementById('loginNameInput');
   const loginPasswordInput = document.getElementById('loginPasswordInput');
   const loginErrorText = document.getElementById('loginErrorText');
@@ -393,6 +394,7 @@
         if (acc.passwordHash) {
           loginEmailInput.value = acc.email;
           loginNameInput.value = acc.name;
+          optionalLoginFields.open = true;
           loginPasswordInput.focus();
           showLoginError('Enter your passcode above to unlock this account.');
           return;

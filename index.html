@@ -10,12 +10,12 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=3" />
+    <link rel="stylesheet" href="styles.css?v=4" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script defer src="config.js?v=3"></script>
-    <script defer src="authEngine.js?v=3"></script>
-    <script defer src="creditEngine.js?v=3"></script>
-    <script defer src="app.js?v=3"></script>
+    <script defer src="config.js?v=4"></script>
+    <script defer src="authEngine.js?v=4"></script>
+    <script defer src="creditEngine.js?v=4"></script>
+    <script defer src="app.js?v=4"></script>
   </head>
   <body>
     <!-- Login View -->
@@ -57,37 +57,43 @@
             <input
               type="email"
               id="loginEmailInput"
+              class="input-control"
               placeholder="you@example.com"
               autocomplete="email"
               required
             />
           </div>
 
-          <div class="field-row">
-            <div class="field">
-              <label for="loginNameInput">Name (optional)</label>
-              <input
-                type="text"
-                id="loginNameInput"
-                placeholder="Your name"
-                maxlength="40"
-                autocomplete="name"
-              />
+          <details class="optional-fields" id="optionalLoginFields">
+            <summary>Add display name or passcode (optional)</summary>
+            <div class="field-row optional-grid">
+              <div class="field">
+                <label for="loginNameInput">Name</label>
+                <input
+                  type="text"
+                  id="loginNameInput"
+                  class="input-control"
+                  placeholder="Your name"
+                  maxlength="40"
+                  autocomplete="name"
+                />
+              </div>
+              <div class="field">
+                <label for="loginPasswordInput">Passcode</label>
+                <input
+                  type="password"
+                  id="loginPasswordInput"
+                  class="input-control"
+                  placeholder="Optional lock"
+                  autocomplete="current-password"
+                />
+              </div>
             </div>
-            <div class="field">
-              <label for="loginPasswordInput">Passcode (optional)</label>
-              <input
-                type="password"
-                id="loginPasswordInput"
-                placeholder="Optional lock"
-                autocomplete="current-password"
-              />
-            </div>
-          </div>
+          </details>
 
           <p class="form-error" id="loginErrorText" hidden></p>
 
-          <button type="submit" class="btn btn-primary btn-full">Continue with Email</button>
+          <button type="submit" class="btn btn-primary btn-lg btn-full">Continue with Email</button>
         </form>
 
         <!-- Saved Accounts on this Browser -->
