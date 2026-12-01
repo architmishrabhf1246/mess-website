@@ -28,15 +28,21 @@
   display: none !important;
 }
 
+html,
 body {
   margin: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  overflow-x: hidden;
 }
 
 button,
@@ -140,6 +146,8 @@ h3,
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Metrics Grid */
@@ -356,7 +364,7 @@ h3,
 /* Workspace Layout */
 .workspace-grid {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -365,6 +373,23 @@ h3,
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
+}
+
+.panel-checklist {
+  min-width: 0;
+}
+
+.checklist-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.mobile-add-btn {
+  display: none;
 }
 
 .panel-header {
@@ -409,6 +434,8 @@ h3,
   flex-direction: column;
   gap: 10px;
   margin-bottom: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .search-input {
@@ -419,6 +446,8 @@ h3,
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cat-pill {
@@ -955,30 +984,35 @@ select:focus {
 /* Responsive */
 @media (max-width: 960px) {
   .metrics-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .workspace-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mobile-add-btn {
+    display: inline-flex;
   }
 }
 
 @media (max-width: 640px) {
   .app-shell {
-    padding: 14px 12px calc(32px + env(safe-area-inset-bottom));
+    width: 100%;
+    padding: 12px 12px calc(32px + env(safe-area-inset-bottom));
   }
 
   .topbar {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 10px;
+    margin-bottom: 12px;
   }
 
   .topbar-actions {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: 6px;
     width: 100%;
   }
 
@@ -1000,20 +1034,26 @@ select:focus {
     padding: 8px 6px;
     font-size: 0.8rem;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .card {
-    padding: 16px;
+    padding: 15px;
     border-radius: 13px;
   }
 
   .metrics-grid {
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .metric-card {
+    gap: 8px;
   }
 
   .metric-value {
-    font-size: 1.85rem;
+    font-size: 1.75rem;
   }
 
   .summary-stats {

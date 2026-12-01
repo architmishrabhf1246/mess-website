@@ -12,12 +12,12 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="styles.css?v=7" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script defer src="config.js?v=6"></script>
-    <script defer src="authEngine.js?v=6"></script>
-    <script defer src="creditEngine.js?v=6"></script>
-    <script defer src="app.js?v=6"></script>
+    <script defer src="config.js?v=7"></script>
+    <script defer src="authEngine.js?v=7"></script>
+    <script defer src="creditEngine.js?v=7"></script>
+    <script defer src="app.js?v=7"></script>
   </head>
   <body>
     <!-- Login View -->
@@ -132,7 +132,7 @@
             <span class="pill-count" id="historyCountBadge" hidden>0</span>
           </button>
           <button type="button" class="btn btn-ghost" id="backupBtn">Backup</button>
-          <button type="button" class="btn btn-ghost" id="logoutBtn">Switch / Log Out</button>
+          <button type="button" class="btn btn-ghost" id="logoutBtn">Log Out</button>
         </div>
       </header>
 
@@ -185,7 +185,7 @@
                 id="quotaInput"
                 min="0"
                 step="any"
-                placeholder="Enter month's quota (e.g. 3000)"
+                placeholder="Quota (e.g. 3000)"
                 required
               />
               <button type="submit" class="btn btn-primary">Save</button>
@@ -259,9 +259,14 @@
         <!-- Left Column: Checklist -->
         <section class="card panel-checklist" aria-labelledby="checklistHeading">
           <div class="panel-header">
-            <div>
-              <h2 id="checklistHeading">Meal Checklist</h2>
-              <p class="panel-sub">Check a meal box to deduct its rate from your credits.</p>
+            <div class="checklist-title-row">
+              <div>
+                <h2 id="checklistHeading">Meal Checklist</h2>
+                <p class="panel-sub">Check a meal box to deduct its rate from your credits.</p>
+              </div>
+              <button type="button" class="btn btn-small btn-primary mobile-add-btn" id="jumpToAddBtn">
+                + Add
+              </button>
             </div>
             <div class="date-controls">
               <button type="button" class="btn btn-icon" id="prevDateBtn" title="Previous day" aria-label="Previous day">

@@ -84,6 +84,7 @@
   const selectedDateInput = document.getElementById('selectedDateInput');
   const todayDateBtn = document.getElementById('todayDateBtn');
   const itemSearchInput = document.getElementById('itemSearchInput');
+  const jumpToAddBtn = document.getElementById('jumpToAddBtn');
   const categoryFilterBar = document.getElementById('categoryFilterBar');
   const checklistContainer = document.getElementById('checklistContainer');
 
@@ -608,7 +609,7 @@
       title.textContent = 'No food items added yet';
       const desc = document.createElement('span');
       desc.textContent =
-        'Add a meal and its rate on the right. Once added, just check its box to subtract credits.';
+        'Add a meal and its rate in "Add Food Item" — once added, just check its box to subtract credits.';
       empty.append(title, desc);
       checklistContainer.appendChild(empty);
       return;
@@ -1070,6 +1071,11 @@
   todayDateBtn.addEventListener('click', () => {
     selectedDate = CE.getDateKey(new Date());
     render();
+  });
+
+  jumpToAddBtn.addEventListener('click', () => {
+    addItemForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => itemNameInput.focus(), 250);
   });
 
   itemSearchInput.addEventListener('input', () => {
