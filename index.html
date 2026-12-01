@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MessLedger — Monthly Meal Credit Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="creditEngine.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">M</div>
+          <div>
+            <h1>MessLedger</h1>
+            <p class="subtitle" id="headerMonthInfo">Loading calendar...</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-ghost" id="historyBtn">
+            Past Months
+            <span class="pill-count" id="historyCountBadge" hidden>0</span>
+          </button>
+          <button type="button" class="btn btn-ghost" id="backupBtn">Backup</button>
+        </div>
+      </header>
+
+      <div class="rollover-banner" id="rolloverBanner" hidden>
+        <div>
+          <strong>New Month Reset:</strong> Credits automatically reset to <code>0</code> on the 1st.
+          Enter this month's quota below to start tracking.
+        </div>
+        <button type="button" class="btn btn-small btn-ghost" id="dismissBannerBtn">Dismiss</button>
+      </div>
+
+      <section class="metrics-grid" aria-label="Credit Overview">
+        <!-- Card 1: Remaining Credits & Quota -->
+        <article class="card metric-card metric-primary" id="balanceCard">
+          <div class="card-head">
+            <span class="eyebrow">Remaining Credits</span>
+            <button type="button" class="btn-link" id="editQuotaToggleBtn">Set Quota</button>
+          </div>
+
+          <div class="metric-value-row">
+            <span class="metric-value" id="remainingValue">0</span>
+            <span class="metric-unit">credits</span>
+          </div>
+
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="quotaProgressFill" style="width: 0%"></div>
+          </div>
+
+          <div class="metric-meta" id="quotaMetaRow">
+            <span>Quota: <strong id="quotaDisplayValue">0</strong></span>
+            <span>Used: <strong id="spentPercentValue">0%</strong></span>
+          </div>
+
+          <form class="quota-form" id="quotaForm">
+            <label for="quotaInput" class="sr-only">Monthly Quota</label>
+            <div class="quota-input-row">
+              <input
+                type="number"
+                id="quotaInput"
+                min="0"
+                step="any"
+                placeholder="Enter month's quota (e.g. 3000)"
+                required
+              />
+              <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+            <p class="form-hint" id="quotaHint">
+              Resets to 0 on the 1st of every month.
+            </p>
+          </form>
+        </article>
+
+        <!-- Card 2: Daily Allowance -->
+        <article class="card metric-card">
+          <div class="card-head">
+            <span class="eyebrow">Daily Allowance</span>
+            <span class="badge badge-teal" id="daysLeftBadge">0 days left</span>
+          </div>
+
+          <div class="metric-value-row">
+            <span class="metric-value" id="dailyAllowanceValue">0</span>
+            <span class="metric-unit">/ day</span>
+          </div>
+
+          <p class="formula-note" id="dailyFormulaNote">0 ÷ 1 day left</p>
+
+          <div class="pace-box" id="todayPaceBox">
+            <div class="pace-row">
+              <span>Today's share</span>
+              <strong id="todayShareValue">0</strong>
+            </div>
+            <div class="pace-row">
+              <span>Spent today</span>
+              <strong id="spentTodayValue">0</strong>
+            </div>
+            <div class="pace-row pace-highlight">
+              <span id="leftTodayLabel">Left for today</span>
+              <strong id="leftTodayValue">0</strong>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 3: Month Summary -->
+        <article class="card metric-card">
+          <div class="card-head">
+            <span class="eyebrow">This Month</span>
+            <span class="badge badge-neutral" id="activeMonthBadge">—</span>
+          </div>
+
+          <div class="metric-value-row">
+            <span class="metric-value" id="totalSpentValue">0</span>
+            <span class="metric-unit">spent</span>
+          </div>
+
+          <div class="summary-stats">
+            <div class="summary-stat">
+              <span class="stat-label">Meals Checked</span>
+              <strong class="stat-num" id="mealCountValue">0</strong>
+            </div>
+            <div class="summary-stat">
+              <span class="stat-label">Saved Items</span>
+              <strong class="stat-num" id="savedItemsCountValue">0</strong>
+            </div>
+            <div class="summary-stat">
+              <span class="stat-label">Avg / Day Left After Today</span>
+              <strong class="stat-num" id="afterTodayValue">0</strong>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <main class="workspace-grid">
+        <!-- Left Column: Checklist -->
+        <section class="card panel-checklist" aria-labelledby="checklistHeading">
+          <div class="panel-header">
+            <div>
+              <h2 id="checklistHeading">Meal Checklist</h2>
+              <p class="panel-sub">Check a meal box to deduct its rate from your credits.</p>
+            </div>
+            <div class="date-controls">
+              <button type="button" class="btn btn-icon" id="prevDateBtn" title="Previous day" aria-label="Previous day">
+                ‹
+              </button>
+              <input type="date" id="selectedDateInput" class="date-picker" aria-label="Log date" />
+              <button type="button" class="btn btn-icon" id="nextDateBtn" title="Next day" aria-label="Next day">
+                ›
+              </button>
+              <button type="button" class="btn btn-small btn-ghost" id="todayDateBtn">Today</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <input
+              type="search"
+              id="itemSearchInput"
+              class="search-input"
+              placeholder="Search food items..."
+              aria-label="Search food items"
+            />
+            <div class="category-pills" id="categoryFilterBar" role="tablist" aria-label="Filter by category"></div>
+          </div>
+
+          <div class="checklist-container" id="checklistContainer"></div>
+        </section>
+
+        <!-- Right Column: Add Item + Log -->
+        <div class="side-stack">
+          <section class="card panel-add-item" aria-labelledby="addItemHeading">
+            <div class="panel-header compact">
+              <div>
+                <h2 id="addItemHeading">Add Food Item</h2>
+                <p class="panel-sub">Save a meal and its rate once, then check it off anytime.</p>
+              </div>
+            </div>
+
+            <form id="addItemForm" class="add-item-form">
+              <div class="field">
+                <label for="itemNameInput">Food / Meal Name</label>
+                <input
+                  type="text"
+                  id="itemNameInput"
+                  placeholder="e.g. Lunch Thali, Masala Dosa, Chai"
+                  maxlength="60"
+                  required
+                />
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="itemRateInput">Rate (Credits)</label>
+                  <input
+                    type="number"
+                    id="itemRateInput"
+                    min="0.01"
+                    step="any"
+                    placeholder="e.g. 80"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label for="itemCategorySelect">Category</label>
+                  <select id="itemCategorySelect">
+                    <option value="Breakfast">Breakfast</option>
+                    <option value="Lunch" selected>Lunch</option>
+                    <option value="Snacks">Snacks</option>
+                    <option value="Dinner">Dinner</option>
+                    <option value="Beverage">Beverage</option>
+                    <option value="Extra">Extra</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="inline-check">
+                <input type="checkbox" id="logImmediatelyCheck" />
+                <span>Also check off for <span id="logImmediatelyDateLabel">today</span></span>
+              </label>
+
+              <button type="submit" class="btn btn-primary btn-full">Add Food Item</button>
+            </form>
+          </section>
+
+          <section class="card panel-log" aria-labelledby="logHeading">
+            <div class="panel-header compact">
+              <div>
+                <h2 id="logHeading">Meal Log</h2>
+                <p class="panel-sub" id="logSubtitle">Meals deducted for selected date</p>
+              </div>
+              <div class="segmented" role="group" aria-label="Log scope">
+                <button type="button" class="seg-btn active" id="logScopeDateBtn">Day</button>
+                <button type="button" class="seg-btn" id="logScopeMonthBtn">Month</button>
+              </div>
+            </div>
+
+            <div class="log-list" id="logList"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- Edit Item Dialog -->
+    <dialog id="editItemDialog" class="modal">
+      <form method="dialog" class="modal-card" id="editItemForm">
+        <div class="modal-head">
+          <h3>Edit Food Item</h3>
+          <button type="button" class="btn btn-icon" id="closeEditDialogBtn" aria-label="Close">×</button>
+        </div>
+        <input type="hidden" id="editItemId" />
+        <div class="field">
+          <label for="editItemName">Food / Meal Name</label>
+          <input type="text" id="editItemName" maxlength="60" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="editItemRate">Rate (Credits)</label>
+            <input type="number" id="editItemRate" min="0.01" step="any" required />
+          </div>
+          <div class="field">
+            <label for="editItemCategory">Category</label>
+            <select id="editItemCategory">
+              <option value="Breakfast">Breakfast</option>
+              <option value="Lunch">Lunch</option>
+              <option value="Snacks">Snacks</option>
+              <option value="Dinner">Dinner</option>
+              <option value="Beverage">Beverage</option>
+              <option value="Extra">Extra</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="cancelEditDialogBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Past Months History Dialog -->
+    <dialog id="historyDialog" class="modal">
+      <div class="modal-card modal-wide">
+        <div class="modal-head">
+          <h3>Past Months</h3>
+          <button type="button" class="btn btn-icon" id="closeHistoryDialogBtn" aria-label="Close">×</button>
+        </div>
+        <p class="panel-sub">
+          On the 1st of every month, your previous month is archived here and credits reset to 0.
+        </p>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </dialog>
+
+    <!-- Backup Dialog -->
+    <dialog id="backupDialog" class="modal">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>Backup & Restore</h3>
+          <button type="button" class="btn btn-icon" id="closeBackupDialogBtn" aria-label="Close">×</button>
+        </div>
+        <p class="panel-sub">
+          Your data is saved automatically in this browser. Export a JSON copy anytime or restore from a file.
+        </p>
+        <div class="backup-actions">
+          <button type="button" class="btn btn-primary btn-full" id="exportDataBtn">Export JSON Backup</button>
+          <label class="btn btn-ghost btn-full file-btn">
+            Import JSON Backup
+            <input type="file" id="importDataInput" accept="application/json,.json" hidden />
+          </label>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

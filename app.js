@@ -1,0 +1,736 @@
+(function () {
+  'use strict';
+
+  const CE = window.CreditEngine;
+
+  let state = loadState();
+  let selectedDate = CE.getDateKey(new Date());
+  let activeCategory = 'All';
+  let searchQuery = '';
+  let logScope = 'date'; // 'date' | 'month'
+  let quotaFormOpen = !state.quotaSetForMonth;
+  let toastTimer = null;
+
+  // DOM references
+  const headerMonthInfo = document.getElementById('headerMonthInfo');
+  const rolloverBanner = document.getElementById('rolloverBanner');
+  const dismissBannerBtn = document.getElementById('dismissBannerBtn');
+
+  const balanceCard = document.getElementById('balanceCard');
+  const remainingValue = document.getElementById('remainingValue');
+  const quotaProgressFill = document.getElementById('quotaProgressFill');
+  const quotaDisplayValue = document.getElementById('quotaDisplayValue');
+  const spentPercentValue = document.getElementById('spentPercentValue');
+  const editQuotaToggleBtn = document.getElementById('editQuotaToggleBtn');
+  const quotaForm = document.getElementById('quotaForm');
+  const quotaInput = document.getElementById('quotaInput');
+  const quotaHint = document.getElementById('quotaHint');
+
+  const daysLeftBadge = document.getElementById('daysLeftBadge');
+  const dailyAllowanceValue = document.getElementById('dailyAllowanceValue');
+  const dailyFormulaNote = document.getElementById('dailyFormulaNote');
+  const todayShareValue = document.getElementById('todayShareValue');
+  const spentTodayValue = document.getElementById('spentTodayValue');
+  const leftTodayLabel = document.getElementById('leftTodayLabel');
+  const leftTodayValue = document.getElementById('leftTodayValue');
+  const leftTodayRow = leftTodayValue.closest('.pace-row');
+
+  const activeMonthBadge = document.getElementById('activeMonthBadge');
+  const totalSpentValue = document.getElementById('totalSpentValue');
+  const mealCountValue = document.getElementById('mealCountValue');
+  const savedItemsCountValue = document.getElementById('savedItemsCountValue');
+  const afterTodayValue = document.getElementById('afterTodayValue');
+
+  const prevDateBtn = document.getElementById('prevDateBtn');
+  const nextDateBtn = document.getElementById('nextDateBtn');
+  const selectedDateInput = document.getElementById('selectedDateInput');
+  const todayDateBtn = document.getElementById('todayDateBtn');
+  const itemSearchInput = document.getElementById('itemSearchInput');
+  const categoryFilterBar = document.getElementById('categoryFilterBar');
+  const checklistContainer = document.getElementById('checklistContainer');
+
+  const addItemForm = document.getElementById('addItemForm');
+  const itemNameInput = document.getElementById('itemNameInput');
+  const itemRateInput = document.getElementById('itemRateInput');
+  const itemCategorySelect = document.getElementById('itemCategorySelect');
+  const logImmediatelyCheck = document.getElementById('logImmediatelyCheck');
+  const logImmediatelyDateLabel = document.getElementById('logImmediatelyDateLabel');
+
+  const logScopeDateBtn = document.getElementById('logScopeDateBtn');
+  const logScopeMonthBtn = document.getElementById('logScopeMonthBtn');
+  const logSubtitle = document.getElementById('logSubtitle');
+  const logList = document.getElementById('logList');
+
+  const editItemDialog = document.getElementById('editItemDialog');
+  const editItemForm = document.getElementById('editItemForm');
+  const editItemId = document.getElementById('editItemId');
+  const editItemName = document.getElementById('editItemName');
+  const editItemRate = document.getElementById('editItemRate');
+  const editItemCategory = document.getElementById('editItemCategory');
+  const closeEditDialogBtn = document.getElementById('closeEditDialogBtn');
+  const cancelEditDialogBtn = document.getElementById('cancelEditDialogBtn');
+
+  const historyBtn = document.getElementById('historyBtn');
+  const historyCountBadge = document.getElementById('historyCountBadge');
+  const historyDialog = document.getElementById('historyDialog');
+  const closeHistoryDialogBtn = document.getElementById('closeHistoryDialogBtn');
+  const historyList = document.getElementById('historyList');
+
+  const backupBtn = document.getElementById('backupBtn');
+  const backupDialog = document.getElementById('backupDialog');
+  const closeBackupDialogBtn = document.getElementById('closeBackupDialogBtn');
+  const exportDataBtn = document.getElementById('exportDataBtn');
+  const importDataInput = document.getElementById('importDataInput');
+
+  const toastEl = document.getElementById('toast');
+
+  function loadState() {
+    const now = new Date();
+    try {
+      const raw = localStorage.getItem(CE.STORAGE_KEY);
+      if (!raw) return CE.createInitialState(now);
+      const parsed = JSON.parse(raw);
+      const prevMonth = parsed && parsed.activeMonth;
+      const normalized = CE.normalizeState(parsed, now);
+      if (prevMonth && prevMonth !== normalized.activeMonth) {
+        sessionStorage.setItem('mess_just_rolled_over', normalized.activeMonth);
+      }
+      return normalized;
+    } catch (err) {
+      console.error('Failed to load saved state:', err);
+      return CE.createInitialState(now);
+    }
+  }
+
+  function saveState(nextState) {
+    state = nextState;
+    try {
+      localStorage.setItem(CE.STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      console.error('Failed to save state:', err);
+      showToast('Could not save to browser storage.');
+    }
+  }
+
+  function checkMonthRollover(showNotification) {
+    const now = new Date();
+    const res = CE.ensureCurrentMonth(state, now);
+    if (res.rolledOver) {
+      saveState(res.state);
+      selectedDate = CE.getDateKey(now);
+      quotaFormOpen = true;
+      sessionStorage.setItem('mess_just_rolled_over', res.state.activeMonth);
+      render();
+      if (showNotification) {
+        showToast('1st of the month! Credits reset to 0 — enter your new quota.');
+      }
+    }
+  }
+
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.hidden = true;
+    }, 3000);
+  }
+
+  function getMonthBounds(monthKey) {
+    const [y, m] = monthKey.split('-').map(Number);
+    const totalDays = CE.getDaysInMonth(y, m - 1);
+    const mm = String(m).padStart(2, '0');
+    const ddEnd = String(totalDays).padStart(2, '0');
+    return {
+      min: `${y}-${mm}-01`,
+      max: `${y}-${mm}-${ddEnd}`
+    };
+  }
+
+  function clampDateToMonth(dateKey, monthKey) {
+    const { min, max } = getMonthBounds(monthKey);
+    if (!dateKey || dateKey < min) return min;
+    if (dateKey > max) return max;
+    return dateKey;
+  }
+
+  function shiftDate(dateKey, deltaDays) {
+    const [y, m, d] = dateKey.split('-').map(Number);
+    const dt = new Date(y, m - 1, d + deltaDays);
+    return clampDateToMonth(CE.getDateKey(dt), state.activeMonth);
+  }
+
+  function formatFriendlyDate(dateKey) {
+    const todayKey = CE.getDateKey(new Date());
+    if (dateKey === todayKey) return 'Today';
+    const [y, m, d] = dateKey.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', weekday: 'short' });
+  }
+
+  function render() {
+    const now = new Date();
+    const metrics = CE.computeMetrics(state, now);
+    selectedDate = clampDateToMonth(selectedDate, state.activeMonth);
+
+    // Header
+    headerMonthInfo.textContent = `${metrics.monthLabel} • Day ${metrics.dayOfMonth} of ${metrics.totalDaysInMonth} • Resets on the 1st`;
+
+    const rolledOverFlag = sessionStorage.getItem('mess_just_rolled_over') === state.activeMonth;
+    rolloverBanner.hidden = !(rolledOverFlag && !state.quotaSetForMonth);
+
+    // Card 1: Balance & Quota
+    remainingValue.textContent = CE.formatCredits(metrics.remaining);
+    balanceCard.classList.toggle('is-over', metrics.isOverBudget);
+
+    quotaDisplayValue.textContent = CE.formatCredits(metrics.quota);
+    spentPercentValue.textContent =
+      metrics.quota > 0 ? `${Math.round((metrics.totalSpent / metrics.quota) * 100)}%` : '0%';
+
+    quotaProgressFill.style.width = `${metrics.spentPercent}%`;
+    quotaProgressFill.classList.remove('warn', 'danger');
+    if (metrics.isOverBudget || metrics.spentPercent >= 95) {
+      quotaProgressFill.classList.add('danger');
+    } else if (metrics.spentPercent >= 75) {
+      quotaProgressFill.classList.add('warn');
+    }
+
+    editQuotaToggleBtn.textContent = quotaFormOpen
+      ? state.quotaSetForMonth
+        ? 'Cancel'
+        : 'Enter Quota'
+      : 'Edit Quota';
+    quotaForm.hidden = !quotaFormOpen;
+    if (quotaFormOpen && document.activeElement !== quotaInput) {
+      quotaInput.value = state.quotaSetForMonth ? String(metrics.quota) : '';
+    }
+    quotaHint.textContent = state.quotaSetForMonth
+      ? 'Resets automatically to 0 on the 1st of next month.'
+      : 'Credits are 0 for the new month — enter your quota to begin.';
+
+    // Card 2: Daily Allowance
+    const dayWord = metrics.daysLeftIncludingToday === 1 ? 'day' : 'days';
+    daysLeftBadge.textContent = `${metrics.daysLeftIncludingToday} ${dayWord} left`;
+    dailyAllowanceValue.textContent = CE.formatCredits(metrics.dailyAllowanceLive);
+    dailyFormulaNote.textContent = `${CE.formatCredits(Math.max(0, metrics.remaining))} ÷ ${metrics.daysLeftIncludingToday} ${dayWord} left (incl. today)`;
+
+    todayShareValue.textContent = CE.formatCredits(metrics.todayAllowance);
+    spentTodayValue.textContent = CE.formatCredits(metrics.spentToday);
+
+    leftTodayRow.classList.remove('over', 'good');
+    if (metrics.remainingForToday < 0) {
+      leftTodayLabel.textContent = 'Over today’s share';
+      leftTodayValue.textContent = CE.formatCredits(Math.abs(metrics.remainingForToday));
+      leftTodayRow.classList.add('over');
+    } else {
+      leftTodayLabel.textContent = 'Left for today';
+      leftTodayValue.textContent = CE.formatCredits(metrics.remainingForToday);
+      if (metrics.quota > 0) leftTodayRow.classList.add('good');
+    }
+
+    // Card 3: Month Summary
+    activeMonthBadge.textContent = metrics.monthLabel;
+    totalSpentValue.textContent = CE.formatCredits(metrics.totalSpent);
+    mealCountValue.textContent = String(metrics.mealCountThisMonth);
+    savedItemsCountValue.textContent = String(state.foodItems.length);
+    afterTodayValue.textContent =
+      metrics.daysAfterToday > 0 ? CE.formatCredits(metrics.perDayAfterToday) : 'Last day';
+
+    // Date Controls
+    const bounds = getMonthBounds(state.activeMonth);
+    selectedDateInput.min = bounds.min;
+    selectedDateInput.max = bounds.max;
+    selectedDateInput.value = selectedDate;
+    prevDateBtn.disabled = selectedDate <= bounds.min;
+    nextDateBtn.disabled = selectedDate >= bounds.max;
+    todayDateBtn.disabled = selectedDate === metrics.todayKey;
+    logImmediatelyDateLabel.textContent =
+      selectedDate === metrics.todayKey ? 'today' : formatFriendlyDate(selectedDate);
+
+    // History badge
+    if (state.history.length > 0) {
+      historyCountBadge.hidden = false;
+      historyCountBadge.textContent = String(state.history.length);
+    } else {
+      historyCountBadge.hidden = true;
+    }
+
+    renderCategoryPills();
+    renderChecklist();
+    renderLogs();
+  }
+
+  function renderCategoryPills() {
+    const categories = ['All', ...CE.DEFAULT_CATEGORIES];
+    categoryFilterBar.innerHTML = '';
+    for (const cat of categories) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `cat-pill${activeCategory === cat ? ' active' : ''}`;
+      btn.textContent = cat;
+      btn.addEventListener('click', () => {
+        activeCategory = cat;
+        renderCategoryPills();
+        renderChecklist();
+      });
+      categoryFilterBar.appendChild(btn);
+    }
+  }
+
+  function renderChecklist() {
+    const query = searchQuery.trim().toLowerCase();
+    const filtered = state.foodItems.filter((item) => {
+      const matchesCategory = activeCategory === 'All' || item.category === activeCategory;
+      const matchesQuery = !query || item.name.toLowerCase().includes(query);
+      return matchesCategory && matchesQuery;
+    });
+
+    checklistContainer.innerHTML = '';
+
+    if (state.foodItems.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      const title = document.createElement('strong');
+      title.textContent = 'No food items added yet';
+      const desc = document.createElement('span');
+      desc.textContent =
+        'Add a meal and its rate on the right. Once added, just check its box to subtract credits.';
+      empty.append(title, desc);
+      checklistContainer.appendChild(empty);
+      return;
+    }
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'No food items match your current filter.';
+      checklistContainer.appendChild(empty);
+      return;
+    }
+
+    for (const item of filtered) {
+      const count = CE.getItemCountForDate(state, item.id, selectedDate);
+      const isChecked = count > 0;
+
+      const row = document.createElement('div');
+      row.className = `meal-row${isChecked ? ' checked' : ''}`;
+
+      const label = document.createElement('label');
+      label.className = 'meal-check-label';
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'meal-checkbox';
+      checkbox.checked = isChecked;
+      checkbox.setAttribute('aria-label', `Check ${item.name} (${CE.formatCredits(item.rate)} credits)`);
+      checkbox.addEventListener('change', () => {
+        const next = CE.toggleMealCheckedForDate(
+          state,
+          item.id,
+          checkbox.checked,
+          selectedDate,
+          new Date()
+        );
+        saveState(next);
+        render();
+        showToast(
+          checkbox.checked
+            ? `Deducted ${CE.formatCredits(item.rate)} for ${item.name}`
+            : `Restored ${CE.formatCredits(item.rate)} for ${item.name}`
+        );
+      });
+
+      const info = document.createElement('div');
+      info.className = 'meal-info';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'meal-name';
+      nameEl.textContent = item.name;
+
+      const subEl = document.createElement('span');
+      subEl.className = 'meal-sub';
+      const catSpan = document.createElement('span');
+      catSpan.className = 'meal-cat';
+      catSpan.textContent = item.category;
+      subEl.appendChild(catSpan);
+
+      if (isChecked) {
+        const totalForItem = CE.roundCredits(item.rate * count);
+        const dedSpan = document.createElement('span');
+        dedSpan.textContent = `-${CE.formatCredits(totalForItem)} on ${formatFriendlyDate(selectedDate)}`;
+        subEl.appendChild(dedSpan);
+      }
+
+      info.append(nameEl, subEl);
+      label.append(checkbox, info);
+
+      const actions = document.createElement('div');
+      actions.className = 'meal-actions';
+
+      const rateTag = document.createElement('span');
+      rateTag.className = 'rate-tag';
+      rateTag.textContent = `${CE.formatCredits(item.rate)} cr`;
+      actions.appendChild(rateTag);
+
+      if (isChecked) {
+        const stepper = document.createElement('div');
+        stepper.className = 'qty-stepper';
+
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'qty-btn';
+        minusBtn.title = 'Remove one serving';
+        minusBtn.textContent = '−';
+        minusBtn.addEventListener('click', () => {
+          const next = CE.unlogLatestMealForDate(state, item.id, selectedDate, new Date());
+          saveState(next);
+          render();
+        });
+
+        const qtyVal = document.createElement('span');
+        qtyVal.className = 'qty-count';
+        qtyVal.textContent = `×${count}`;
+
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'qty-btn';
+        plusBtn.title = 'Add another serving';
+        plusBtn.textContent = '+';
+        plusBtn.addEventListener('click', () => {
+          const next = CE.logMealForDate(state, item.id, selectedDate, new Date());
+          saveState(next);
+          render();
+        });
+
+        stepper.append(minusBtn, qtyVal, plusBtn);
+        actions.appendChild(stepper);
+      }
+
+      const rowTools = document.createElement('div');
+      rowTools.className = 'row-tools';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-icon';
+      editBtn.title = 'Edit item';
+      editBtn.setAttribute('aria-label', `Edit ${item.name}`);
+      editBtn.textContent = '✎';
+      editBtn.addEventListener('click', () => openEditDialog(item));
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-icon danger';
+      delBtn.title = 'Delete food item';
+      delBtn.setAttribute('aria-label', `Delete ${item.name}`);
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', () => {
+        const next = CE.deleteFoodItem(state, item.id, new Date());
+        saveState(next);
+        render();
+        showToast(`Removed "${item.name}" from saved items`);
+      });
+
+      rowTools.append(editBtn, delBtn);
+      actions.appendChild(rowTools);
+
+      row.append(label, actions);
+      checklistContainer.appendChild(row);
+    }
+  }
+
+  function renderLogs() {
+    logScopeDateBtn.classList.toggle('active', logScope === 'date');
+    logScopeMonthBtn.classList.toggle('active', logScope === 'month');
+
+    const visibleLogs =
+      logScope === 'date'
+        ? state.logs.filter((l) => l.date === selectedDate)
+        : state.logs;
+
+    logSubtitle.textContent =
+      logScope === 'date'
+        ? `Meals checked on ${formatFriendlyDate(selectedDate)}`
+        : `All meals checked in ${CE.getMonthLabel(state.activeMonth)}`;
+
+    logList.innerHTML = '';
+
+    if (visibleLogs.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent =
+        logScope === 'date'
+          ? `No meals checked for ${formatFriendlyDate(selectedDate)}.`
+          : 'No meals logged yet this month.';
+      logList.appendChild(empty);
+      return;
+    }
+
+    for (const log of visibleLogs) {
+      const row = document.createElement('div');
+      row.className = 'log-item';
+
+      const main = document.createElement('div');
+      main.className = 'log-item-main';
+
+      const name = document.createElement('span');
+      name.className = 'log-item-name';
+      name.textContent = log.name;
+
+      const meta = document.createElement('span');
+      meta.className = 'log-item-meta';
+      const timeStr = new Date(log.timestamp).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      meta.textContent = `${formatFriendlyDate(log.date)} • ${log.category} • ${timeStr}`;
+
+      main.append(name, meta);
+
+      const right = document.createElement('div');
+      right.className = 'log-item-right';
+
+      const amount = document.createElement('span');
+      amount.className = 'log-amount';
+      amount.textContent = `-${CE.formatCredits(log.rate)}`;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn btn-icon danger';
+      removeBtn.title = 'Remove entry and restore credits';
+      removeBtn.setAttribute('aria-label', `Remove ${log.name}`);
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', () => {
+        const next = CE.removeLogEntry(state, log.id, new Date());
+        saveState(next);
+        render();
+        showToast(`Restored ${CE.formatCredits(log.rate)} credits`);
+      });
+
+      right.append(amount, removeBtn);
+      row.append(main, right);
+      logList.appendChild(row);
+    }
+  }
+
+  function openEditDialog(item) {
+    editItemId.value = item.id;
+    editItemName.value = item.name;
+    editItemRate.value = String(item.rate);
+    editItemCategory.value = item.category;
+    editItemDialog.showModal();
+  }
+
+  function renderHistoryDialog() {
+    historyList.innerHTML = '';
+    if (state.history.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent =
+        'No archived months yet. Your first archive will appear here on the 1st of next month.';
+      historyList.appendChild(empty);
+      return;
+    }
+
+    for (const entry of state.history) {
+      const card = document.createElement('div');
+      card.className = 'history-card';
+
+      const head = document.createElement('div');
+      head.className = 'history-card-head';
+      const title = document.createElement('strong');
+      title.textContent = CE.getMonthLabel(entry.month);
+      const countBadge = document.createElement('span');
+      countBadge.className = 'badge badge-neutral';
+      countBadge.textContent = `${entry.mealCount} meals`;
+      head.append(title, countBadge);
+
+      const stats = document.createElement('div');
+      stats.className = 'history-stats';
+
+      const cols = [
+        ['Quota', CE.formatCredits(entry.quota)],
+        ['Spent', CE.formatCredits(entry.spent)],
+        ['Remaining', CE.formatCredits(entry.remaining)],
+        ['Used %', entry.quota > 0 ? `${Math.round((entry.spent / entry.quota) * 100)}%` : '0%']
+      ];
+
+      for (const [labelText, valText] of cols) {
+        const box = document.createElement('div');
+        const lbl = document.createElement('span');
+        lbl.textContent = labelText;
+        const val = document.createElement('strong');
+        val.textContent = valText;
+        box.append(lbl, val);
+        stats.appendChild(box);
+      }
+
+      card.append(head, stats);
+      historyList.appendChild(card);
+    }
+  }
+
+  // Event Listeners
+  dismissBannerBtn.addEventListener('click', () => {
+    sessionStorage.removeItem('mess_just_rolled_over');
+    rolloverBanner.hidden = true;
+  });
+
+  editQuotaToggleBtn.addEventListener('click', () => {
+    quotaFormOpen = !quotaFormOpen;
+    render();
+    if (quotaFormOpen) quotaInput.focus();
+  });
+
+  quotaForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const rawVal = Number(quotaInput.value);
+    if (!Number.isFinite(rawVal) || rawVal < 0) {
+      showToast('Please enter a valid non-negative quota.');
+      return;
+    }
+    const next = CE.setMonthlyQuota(state, rawVal, new Date());
+    saveState(next);
+    quotaFormOpen = false;
+    sessionStorage.removeItem('mess_just_rolled_over');
+    render();
+    showToast(`Monthly quota set to ${CE.formatCredits(rawVal)} credits`);
+  });
+
+  addItemForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    try {
+      const name = itemNameInput.value;
+      const rate = Number(itemRateInput.value);
+      const category = itemCategorySelect.value;
+
+      const now = new Date();
+      const added = CE.addFoodItem(state, { name, rate, category }, now);
+      let next = added.state;
+
+      if (logImmediatelyCheck.checked) {
+        next = CE.logMealForDate(next, added.item.id, selectedDate, now);
+      }
+
+      saveState(next);
+      addItemForm.reset();
+      itemCategorySelect.value = category;
+      render();
+      itemNameInput.focus();
+      showToast(
+        logImmediatelyCheck.checked
+          ? `Added "${added.item.name}" and deducted ${CE.formatCredits(added.item.rate)}`
+          : `Added "${added.item.name}" (${CE.formatCredits(added.item.rate)} cr) to checklist`
+      );
+    } catch (err) {
+      showToast(err.message || 'Could not add food item.');
+    }
+  });
+
+  prevDateBtn.addEventListener('click', () => {
+    selectedDate = shiftDate(selectedDate, -1);
+    render();
+  });
+
+  nextDateBtn.addEventListener('click', () => {
+    selectedDate = shiftDate(selectedDate, 1);
+    render();
+  });
+
+  selectedDateInput.addEventListener('change', () => {
+    selectedDate = clampDateToMonth(selectedDateInput.value, state.activeMonth);
+    render();
+  });
+
+  todayDateBtn.addEventListener('click', () => {
+    selectedDate = CE.getDateKey(new Date());
+    render();
+  });
+
+  itemSearchInput.addEventListener('input', () => {
+    searchQuery = itemSearchInput.value;
+    renderChecklist();
+  });
+
+  logScopeDateBtn.addEventListener('click', () => {
+    logScope = 'date';
+    renderLogs();
+  });
+
+  logScopeMonthBtn.addEventListener('click', () => {
+    logScope = 'month';
+    renderLogs();
+  });
+
+  editItemForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    try {
+      const next = CE.updateFoodItem(
+        state,
+        editItemId.value,
+        {
+          name: editItemName.value,
+          rate: Number(editItemRate.value),
+          category: editItemCategory.value
+        },
+        new Date()
+      );
+      saveState(next);
+      editItemDialog.close();
+      render();
+      showToast('Food item updated');
+    } catch (err) {
+      showToast(err.message || 'Failed to update item.');
+    }
+  });
+
+  closeEditDialogBtn.addEventListener('click', () => editItemDialog.close());
+  cancelEditDialogBtn.addEventListener('click', () => editItemDialog.close());
+
+  historyBtn.addEventListener('click', () => {
+    renderHistoryDialog();
+    historyDialog.showModal();
+  });
+  closeHistoryDialogBtn.addEventListener('click', () => historyDialog.close());
+
+  backupBtn.addEventListener('click', () => backupDialog.showModal());
+  closeBackupDialogBtn.addEventListener('click', () => backupDialog.close());
+
+  exportDataBtn.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `messledger-backup-${state.activeMonth}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Backup JSON exported');
+  });
+
+  importDataInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const restored = CE.normalizeState(parsed, new Date());
+      saveState(restored);
+      quotaFormOpen = !restored.quotaSetForMonth;
+      backupDialog.close();
+      render();
+      showToast('Backup restored successfully');
+    } catch (err) {
+      showToast('Invalid backup JSON file.');
+    } finally {
+      importDataInput.value = '';
+    }
+  });
+
+  // Watch for 1st-of-month boundary while tab stays open
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkMonthRollover(true);
+  });
+  setInterval(() => checkMonthRollover(true), 60000);
+
+  // Initial render
+  render();
+})();
