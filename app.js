@@ -185,6 +185,7 @@
       const prevMonth = parsed && parsed.activeMonth;
       const normalized = CE.normalizeState(parsed, now);
       if (prevMonth && prevMonth !== normalized.activeMonth) {
+        localStorage.setItem(key, JSON.stringify(normalized));
         sessionStorage.setItem(`mess_just_rolled_over:${email}`, normalized.activeMonth);
       }
       return normalized;

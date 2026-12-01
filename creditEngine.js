@@ -173,6 +173,7 @@
       activeMonth: currentMonthKey,
       monthlyQuota: 0,
       quotaSetForMonth: false,
+      foodItems: Array.isArray(state.foodItems) ? [...state.foodItems] : [],
       logs: [],
       history: nextHistory
     };

@@ -105,3 +105,35 @@ test('handles multiple servings per day, leap year February, and overspending', 
   assert.equal(metrics.isOverBudget, true);
   assert.equal(metrics.dailyAllowanceLive, 0);
 });
+
+test('forwards saved food items constantly across consecutive month resets', () => {
+  const dec1 = new Date(2026, 11, 1, 9, 0, 0);
+  let state = CreditEngine.createInitialState(dec1);
+  state = CreditEngine.setMonthlyQuota(state, 3000, dec1);
+  state = CreditEngine.addFoodItem(state, { name: 'Breakfast', rate: 50, category: 'Breakfast' }, dec1).state;
+  state = CreditEngine.addFoodItem(state, { name: 'Dinner Thali', rate: 90, category: 'Dinner' }, dec1).state;
+
+  // Roll over to Jan 1, 2027 (even without logging anything in Dec)
+  const jan1 = new Date(2027, 0, 1, 0, 1, 0);
+  state = CreditEngine.normalizeState(state, jan1);
+  assert.equal(state.activeMonth, '2027-01');
+  assert.equal(state.monthlyQuota, 0);
+  assert.equal(state.foodItems.length, 2);
+
+  // Add another item in January, then roll over to Feb 1, 2027
+  state = CreditEngine.addFoodItem(state, { name: 'Cold Coffee', rate: 45, category: 'Beverage' }, jan1).state;
+  const feb1 = new Date(2027, 1, 1, 8, 0, 0);
+  state = CreditEngine.normalizeState(state, feb1);
+
+  assert.equal(state.activeMonth, '2027-02');
+  assert.equal(state.monthlyQuota, 0);
+  assert.equal(state.logs.length, 0);
+  assert.deepEqual(
+    state.foodItems.map((i) => ({ name: i.name, rate: i.rate, category: i.category })),
+    [
+      { name: 'Cold Coffee', rate: 45, category: 'Beverage' },
+      { name: 'Dinner Thali', rate: 90, category: 'Dinner' },
+      { name: 'Breakfast', rate: 50, category: 'Breakfast' }
+    ]
+  );
+});
