@@ -2,16 +2,52 @@
   'use strict';
 
   const CE = window.CreditEngine;
+  const AE = window.AuthEngine;
 
-  let state = loadState();
+  let currentAccount = null;
+  let state = null;
   let selectedDate = CE.getDateKey(new Date());
   let activeCategory = 'All';
   let searchQuery = '';
   let logScope = 'date'; // 'date' | 'month'
-  let quotaFormOpen = !state.quotaSetForMonth;
+  let quotaFormOpen = true;
   let toastTimer = null;
+  let googleInitializedForClientId = '';
 
-  // DOM references
+  // Login DOM
+  const loginView = document.getElementById('loginView');
+  const appView = document.getElementById('appView');
+  const googleBtnContainer = document.getElementById('googleBtnContainer');
+  const googleSetupPrompt = document.getElementById('googleSetupPrompt');
+  const googleFallbackBtn = document.getElementById('googleFallbackBtn');
+  const googleStatusHint = document.getElementById('googleStatusHint');
+  const emailLoginForm = document.getElementById('emailLoginForm');
+  const loginEmailInput = document.getElementById('loginEmailInput');
+  const loginNameInput = document.getElementById('loginNameInput');
+  const loginPasswordInput = document.getElementById('loginPasswordInput');
+  const loginErrorText = document.getElementById('loginErrorText');
+  const savedAccountsSection = document.getElementById('savedAccountsSection');
+  const savedAccountsList = document.getElementById('savedAccountsList');
+
+  // Google Setup Dialog DOM
+  const googleSetupDialog = document.getElementById('googleSetupDialog');
+  const googleSetupForm = document.getElementById('googleSetupForm');
+  const closeGoogleSetupBtn = document.getElementById('closeGoogleSetupBtn');
+  const currentOriginCode = document.getElementById('currentOriginCode');
+  const googleClientIdInput = document.getElementById('googleClientIdInput');
+  const clearGoogleClientIdBtn = document.getElementById('clearGoogleClientIdBtn');
+
+  // User Topbar & Legacy Banner DOM
+  const userAvatarImg = document.getElementById('userAvatarImg');
+  const userAvatarFallback = document.getElementById('userAvatarFallback');
+  const userDisplayName = document.getElementById('userDisplayName');
+  const userEmailText = document.getElementById('userEmailText');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const legacyMigrateBanner = document.getElementById('legacyMigrateBanner');
+  const importLegacyBtn = document.getElementById('importLegacyBtn');
+  const dismissLegacyBtn = document.getElementById('dismissLegacyBtn');
+
+  // App DOM
   const headerMonthInfo = document.getElementById('headerMonthInfo');
   const rolloverBanner = document.getElementById('rolloverBanner');
   const dismissBannerBtn = document.getElementById('dismissBannerBtn');
@@ -84,42 +120,307 @@
 
   const toastEl = document.getElementById('toast');
 
-  function loadState() {
-    const now = new Date();
+  // --- Auth & Account Persistence ---
+
+  function loadAccounts() {
     try {
-      const raw = localStorage.getItem(CE.STORAGE_KEY);
+      const raw = localStorage.getItem(AE.ACCOUNTS_KEY);
+      return raw ? AE.normalizeAccountsList(JSON.parse(raw)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveAccounts(accounts) {
+    localStorage.setItem(AE.ACCOUNTS_KEY, JSON.stringify(accounts));
+  }
+
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(AE.SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !AE.isValidEmail(parsed.email)) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveSession(account) {
+    localStorage.setItem(
+      AE.SESSION_KEY,
+      JSON.stringify({
+        email: account.email,
+        provider: account.provider,
+        loggedInAt: new Date().toISOString()
+      })
+    );
+  }
+
+  function clearSession() {
+    localStorage.removeItem(AE.SESSION_KEY);
+  }
+
+  function getGoogleClientId() {
+    const override = (localStorage.getItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY) || '').trim();
+    if (override) return override;
+    const configured =
+      window.MESS_CONFIG && typeof window.MESS_CONFIG.GOOGLE_CLIENT_ID === 'string'
+        ? window.MESS_CONFIG.GOOGLE_CLIENT_ID.trim()
+        : '';
+    return configured;
+  }
+
+  function loadUserState(email) {
+    const now = new Date();
+    const key = AE.getUserStorageKey(email);
+    try {
+      const raw = localStorage.getItem(key);
       if (!raw) return CE.createInitialState(now);
       const parsed = JSON.parse(raw);
       const prevMonth = parsed && parsed.activeMonth;
       const normalized = CE.normalizeState(parsed, now);
       if (prevMonth && prevMonth !== normalized.activeMonth) {
-        sessionStorage.setItem('mess_just_rolled_over', normalized.activeMonth);
+        sessionStorage.setItem(`mess_just_rolled_over:${email}`, normalized.activeMonth);
       }
       return normalized;
     } catch (err) {
-      console.error('Failed to load saved state:', err);
+      console.error('Failed to load user state:', err);
       return CE.createInitialState(now);
     }
   }
 
   function saveState(nextState) {
     state = nextState;
+    if (!currentAccount) return;
     try {
-      localStorage.setItem(CE.STORAGE_KEY, JSON.stringify(state));
+      const key = AE.getUserStorageKey(currentAccount.email);
+      localStorage.setItem(key, JSON.stringify(state));
     } catch (err) {
-      console.error('Failed to save state:', err);
+      console.error('Failed to save user state:', err);
       showToast('Could not save to browser storage.');
     }
   }
 
+  function hasLegacyDataAvailable(email) {
+    if (localStorage.getItem(`mess_legacy_handled:${email}`) === '1') return false;
+    try {
+      const raw = localStorage.getItem(CE.STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return Boolean(
+        parsed &&
+          (Number(parsed.monthlyQuota) > 0 ||
+            (Array.isArray(parsed.foodItems) && parsed.foodItems.length > 0) ||
+            (Array.isArray(parsed.logs) && parsed.logs.length > 0))
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function enterAccount(account) {
+    currentAccount = account;
+    saveSession(account);
+    state = loadUserState(account.email);
+    selectedDate = CE.getDateKey(new Date());
+    activeCategory = 'All';
+    searchQuery = '';
+    itemSearchInput.value = '';
+    quotaFormOpen = !state.quotaSetForMonth;
+
+    loginErrorText.hidden = true;
+    loginView.hidden = true;
+    appView.hidden = false;
+
+    renderUserChip();
+    render();
+    showToast(`Signed in as ${account.name}`);
+  }
+
+  function signOutToLogin() {
+    clearSession();
+    currentAccount = null;
+    state = null;
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      try {
+        window.google.accounts.id.disableAutoSelect();
+      } catch {
+        // Ignore GIS errors
+      }
+    }
+    appView.hidden = true;
+    loginView.hidden = false;
+    loginPasswordInput.value = '';
+    loginErrorText.hidden = true;
+    renderLoginView();
+  }
+
+  function renderUserChip() {
+    if (!currentAccount) return;
+    userDisplayName.textContent = currentAccount.name;
+    userEmailText.textContent = currentAccount.email;
+
+    if (currentAccount.picture) {
+      userAvatarImg.src = currentAccount.picture;
+      userAvatarImg.hidden = false;
+      userAvatarFallback.hidden = true;
+    } else {
+      userAvatarImg.hidden = true;
+      userAvatarFallback.hidden = false;
+      userAvatarFallback.textContent = (currentAccount.name || currentAccount.email)
+        .charAt(0)
+        .toUpperCase();
+    }
+  }
+
+  function handleGoogleCredentialResponse(response) {
+    if (!response || !response.credential) {
+      showLoginError('Google sign-in did not return a credential.');
+      return;
+    }
+    try {
+      const accounts = loadAccounts();
+      const res = AE.signInWithGoogleJwt(accounts, response.credential, new Date());
+      saveAccounts(res.accounts);
+      enterAccount(res.account);
+    } catch (err) {
+      showLoginError(err.message || 'Google sign-in failed.');
+    }
+  }
+
+  function initGoogleSignIn() {
+    const clientId = getGoogleClientId();
+    const hasGis = Boolean(window.google && window.google.accounts && window.google.accounts.id);
+
+    if (!clientId) {
+      googleBtnContainer.hidden = true;
+      googleSetupPrompt.hidden = false;
+      googleStatusHint.textContent =
+        'Uses signed-in Google accounts in your browser (click to connect Client ID).';
+      return false;
+    }
+
+    if (!hasGis) {
+      googleBtnContainer.hidden = true;
+      googleSetupPrompt.hidden = false;
+      googleStatusHint.textContent =
+        'Loading Google Sign-In... If offline, use email sign-in below.';
+      return false;
+    }
+
+    if (googleInitializedForClientId !== clientId) {
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: handleGoogleCredentialResponse,
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+      googleBtnContainer.innerHTML = '';
+      window.google.accounts.id.renderButton(googleBtnContainer, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'rectangular',
+        text: 'continue_with',
+        width: 390
+      });
+      googleInitializedForClientId = clientId;
+    }
+
+    googleBtnContainer.hidden = false;
+    googleSetupPrompt.hidden = true;
+    return true;
+  }
+
+  function showLoginError(msg) {
+    loginErrorText.textContent = msg;
+    loginErrorText.hidden = false;
+  }
+
+  function renderLoginView() {
+    initGoogleSignIn();
+    const accounts = loadAccounts();
+    savedAccountsList.innerHTML = '';
+
+    if (accounts.length === 0) {
+      savedAccountsSection.hidden = true;
+      return;
+    }
+
+    savedAccountsSection.hidden = false;
+    for (const acc of accounts) {
+      const row = document.createElement('div');
+      row.className = 'saved-account-row';
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'saved-account-btn';
+
+      if (acc.picture) {
+        const img = document.createElement('img');
+        img.className = 'user-avatar-img';
+        img.src = acc.picture;
+        img.alt = '';
+        btn.appendChild(img);
+      } else {
+        const fb = document.createElement('span');
+        fb.className = 'user-avatar-fallback';
+        fb.textContent = (acc.name || acc.email).charAt(0).toUpperCase();
+        btn.appendChild(fb);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'saved-account-meta';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'saved-account-name';
+      nameEl.textContent = acc.name;
+      const emailEl = document.createElement('span');
+      emailEl.className = 'saved-account-email';
+      emailEl.textContent = `${acc.email} • ${acc.provider === 'google' ? 'Google' : 'Email'}`;
+      meta.append(nameEl, emailEl);
+      btn.appendChild(meta);
+
+      btn.addEventListener('click', async () => {
+        if (acc.passwordHash) {
+          loginEmailInput.value = acc.email;
+          loginNameInput.value = acc.name;
+          loginPasswordInput.focus();
+          showLoginError('Enter your passcode above to unlock this account.');
+          return;
+        }
+        const refreshed = AE.upsertAccount(loadAccounts(), acc, new Date());
+        saveAccounts(refreshed.accounts);
+        enterAccount(refreshed.account);
+      });
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn btn-icon danger';
+      removeBtn.title = 'Remove from this device list';
+      removeBtn.setAttribute('aria-label', `Remove ${acc.email} from saved list`);
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', () => {
+        saveAccounts(AE.removeAccountFromList(loadAccounts(), acc.email));
+        renderLoginView();
+      });
+
+      row.append(btn, removeBtn);
+      savedAccountsList.appendChild(row);
+    }
+  }
+
+  // --- App Logic ---
+
   function checkMonthRollover(showNotification) {
+    if (!currentAccount || !state) return;
     const now = new Date();
     const res = CE.ensureCurrentMonth(state, now);
     if (res.rolledOver) {
       saveState(res.state);
       selectedDate = CE.getDateKey(now);
       quotaFormOpen = true;
-      sessionStorage.setItem('mess_just_rolled_over', res.state.activeMonth);
+      sessionStorage.setItem(`mess_just_rolled_over:${currentAccount.email}`, res.state.activeMonth);
       render();
       if (showNotification) {
         showToast('1st of the month! Credits reset to 0 — enter your new quota.');
@@ -169,15 +470,18 @@
   }
 
   function render() {
+    if (!currentAccount || !state) return;
     const now = new Date();
     const metrics = CE.computeMetrics(state, now);
     selectedDate = clampDateToMonth(selectedDate, state.activeMonth);
 
-    // Header
     headerMonthInfo.textContent = `${metrics.monthLabel} • Day ${metrics.dayOfMonth} of ${metrics.totalDaysInMonth} • Resets on the 1st`;
 
-    const rolledOverFlag = sessionStorage.getItem('mess_just_rolled_over') === state.activeMonth;
+    const rolledOverFlag =
+      sessionStorage.getItem(`mess_just_rolled_over:${currentAccount.email}`) === state.activeMonth;
     rolloverBanner.hidden = !(rolledOverFlag && !state.quotaSetForMonth);
+
+    legacyMigrateBanner.hidden = !hasLegacyDataAvailable(currentAccount.email);
 
     // Card 1: Balance & Quota
     remainingValue.textContent = CE.formatCredits(metrics.remaining);
@@ -569,9 +873,95 @@
     }
   }
 
-  // Event Listeners
+  // --- Event Listeners: Auth ---
+
+  emailLoginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    loginErrorText.hidden = true;
+    try {
+      const accounts = loadAccounts();
+      const res = await AE.signInWithEmail(
+        accounts,
+        {
+          email: loginEmailInput.value,
+          name: loginNameInput.value,
+          password: loginPasswordInput.value
+        },
+        new Date()
+      );
+      saveAccounts(res.accounts);
+      emailLoginForm.reset();
+      enterAccount(res.account);
+    } catch (err) {
+      showLoginError(err.message || 'Could not sign in.');
+    }
+  });
+
+  googleFallbackBtn.addEventListener('click', () => {
+    currentOriginCode.textContent =
+      window.location.origin && window.location.origin !== 'null'
+        ? window.location.origin
+        : 'http://127.0.0.1:4173';
+    googleClientIdInput.value = getGoogleClientId();
+    googleSetupDialog.showModal();
+  });
+
+  closeGoogleSetupBtn.addEventListener('click', () => googleSetupDialog.close());
+
+  clearGoogleClientIdBtn.addEventListener('click', () => {
+    localStorage.removeItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY);
+    googleClientIdInput.value = '';
+    googleInitializedForClientId = '';
+    googleSetupDialog.close();
+    initGoogleSignIn();
+    showToast('Cleared saved Google Client ID');
+  });
+
+  googleSetupForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const clientId = googleClientIdInput.value.trim();
+    if (clientId) {
+      localStorage.setItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY, clientId);
+    } else {
+      localStorage.removeItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY);
+    }
+    googleInitializedForClientId = '';
+    googleSetupDialog.close();
+    const ready = initGoogleSignIn();
+    showToast(ready ? 'Google Sign-In enabled!' : 'Saved Client ID — waiting for Google SDK');
+  });
+
+  logoutBtn.addEventListener('click', signOutToLogin);
+
+  importLegacyBtn.addEventListener('click', () => {
+    if (!currentAccount) return;
+    try {
+      const raw = localStorage.getItem(CE.STORAGE_KEY);
+      if (raw) {
+        const imported = CE.normalizeState(JSON.parse(raw), new Date());
+        saveState(imported);
+        quotaFormOpen = !imported.quotaSetForMonth;
+      }
+      localStorage.setItem(`mess_legacy_handled:${currentAccount.email}`, '1');
+      render();
+      showToast('Imported earlier data into your account');
+    } catch {
+      showToast('Could not import earlier data.');
+    }
+  });
+
+  dismissLegacyBtn.addEventListener('click', () => {
+    if (!currentAccount) return;
+    localStorage.setItem(`mess_legacy_handled:${currentAccount.email}`, '1');
+    legacyMigrateBanner.hidden = true;
+  });
+
+  // --- Event Listeners: Tracker ---
+
   dismissBannerBtn.addEventListener('click', () => {
-    sessionStorage.removeItem('mess_just_rolled_over');
+    if (currentAccount) {
+      sessionStorage.removeItem(`mess_just_rolled_over:${currentAccount.email}`);
+    }
     rolloverBanner.hidden = true;
   });
 
@@ -591,7 +981,9 @@
     const next = CE.setMonthlyQuota(state, rawVal, new Date());
     saveState(next);
     quotaFormOpen = false;
-    sessionStorage.removeItem('mess_just_rolled_over');
+    if (currentAccount) {
+      sessionStorage.removeItem(`mess_just_rolled_over:${currentAccount.email}`);
+    }
     render();
     showToast(`Monthly quota set to ${CE.formatCredits(rawVal)} credits`);
   });
@@ -699,8 +1091,9 @@
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
+    const safeEmail = currentAccount ? currentAccount.email.replace(/[^a-z0-9@._-]/gi, '_') : 'user';
     a.href = url;
-    a.download = `messledger-backup-${state.activeMonth}.json`;
+    a.download = `messledger-${safeEmail}-${state.activeMonth}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Backup JSON exported');
@@ -718,7 +1111,7 @@
       backupDialog.close();
       render();
       showToast('Backup restored successfully');
-    } catch (err) {
+    } catch {
       showToast('Invalid backup JSON file.');
     } finally {
       importDataInput.value = '';
@@ -731,6 +1124,31 @@
   });
   setInterval(() => checkMonthRollover(true), 60000);
 
-  // Initial render
-  render();
+  // Wait for Google GIS script if configured
+  let gisTries = 0;
+  const gisPoller = setInterval(() => {
+    gisTries += 1;
+    if (!loginView.hidden && initGoogleSignIn()) {
+      clearInterval(gisPoller);
+    } else if (gisTries >= 25) {
+      clearInterval(gisPoller);
+    }
+  }, 200);
+  window.addEventListener('load', () => {
+    if (!loginView.hidden) initGoogleSignIn();
+  });
+
+  // Boot session
+  const existingSession = loadSession();
+  if (existingSession) {
+    const accounts = loadAccounts();
+    const matched = accounts.find((a) => a.email === AE.normalizeEmail(existingSession.email));
+    if (matched) {
+      enterAccount(matched);
+      return;
+    }
+  }
+  loginView.hidden = false;
+  appView.hidden = true;
+  renderLoginView();
 })();

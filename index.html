@@ -11,11 +11,92 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script defer src="config.js"></script>
+    <script defer src="authEngine.js"></script>
     <script defer src="creditEngine.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
-    <div class="app-shell">
+    <!-- Login View -->
+    <main class="login-shell" id="loginView">
+      <section class="card login-card" aria-labelledby="loginTitle">
+        <div class="login-brand">
+          <div class="brand-mark" aria-hidden="true">M</div>
+          <div>
+            <h1 id="loginTitle">MessLedger</h1>
+            <p class="subtitle">Track your monthly meal credits, food rates, and daily budget.</p>
+          </div>
+        </div>
+
+        <!-- Google Sign-In -->
+        <div class="google-auth-block">
+          <div id="googleBtnContainer" class="google-btn-slot" hidden></div>
+          <div id="googleSetupPrompt" class="google-fallback">
+            <button type="button" class="btn btn-google btn-full" id="googleFallbackBtn">
+              <span class="google-g" aria-hidden="true">G</span>
+              Continue with Google
+            </button>
+            <p class="form-hint center-hint" id="googleStatusHint">
+              Uses signed-in Google accounts in your browser.
+            </p>
+          </div>
+        </div>
+
+        <div class="auth-divider"><span>or sign in with email</span></div>
+
+        <!-- Email Sign-In Form -->
+        <form id="emailLoginForm" class="login-form">
+          <div class="field">
+            <label for="loginEmailInput">Email Address</label>
+            <input
+              type="email"
+              id="loginEmailInput"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="loginNameInput">Name (optional)</label>
+              <input
+                type="text"
+                id="loginNameInput"
+                placeholder="Your name"
+                maxlength="40"
+                autocomplete="name"
+              />
+            </div>
+            <div class="field">
+              <label for="loginPasswordInput">Passcode (optional)</label>
+              <input
+                type="password"
+                id="loginPasswordInput"
+                placeholder="Optional lock"
+                autocomplete="current-password"
+              />
+            </div>
+          </div>
+
+          <p class="form-error" id="loginErrorText" hidden></p>
+
+          <button type="submit" class="btn btn-primary btn-full">Continue with Email</button>
+        </form>
+
+        <!-- Saved Accounts on this Browser -->
+        <div class="saved-accounts" id="savedAccountsSection" hidden>
+          <div class="saved-accounts-head">
+            <span class="eyebrow">Accounts on this device</span>
+          </div>
+          <div class="saved-accounts-list" id="savedAccountsList"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Main App View -->
+    <div class="app-shell" id="appView" hidden>
       <header class="topbar">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">M</div>
@@ -25,11 +106,20 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <div class="user-chip" id="userChip">
+            <img class="user-avatar-img" id="userAvatarImg" alt="" hidden />
+            <span class="user-avatar-fallback" id="userAvatarFallback">U</span>
+            <div class="user-chip-text">
+              <strong id="userDisplayName">User</strong>
+              <span id="userEmailText">—</span>
+            </div>
+          </div>
           <button type="button" class="btn btn-ghost" id="historyBtn">
             Past Months
             <span class="pill-count" id="historyCountBadge" hidden>0</span>
           </button>
           <button type="button" class="btn btn-ghost" id="backupBtn">Backup</button>
+          <button type="button" class="btn btn-ghost" id="logoutBtn">Switch / Log Out</button>
         </div>
       </header>
 
@@ -39,6 +129,17 @@
           Enter this month's quota below to start tracking.
         </div>
         <button type="button" class="btn btn-small btn-ghost" id="dismissBannerBtn">Dismiss</button>
+      </div>
+
+      <div class="rollover-banner info-banner" id="legacyMigrateBanner" hidden>
+        <div>
+          <strong>Earlier local data found:</strong> Import your pre-login quota and food items into
+          this account?
+        </div>
+        <div class="banner-actions">
+          <button type="button" class="btn btn-small btn-primary" id="importLegacyBtn">Import</button>
+          <button type="button" class="btn btn-small btn-ghost" id="dismissLegacyBtn">Ignore</button>
+        </div>
       </div>
 
       <section class="metrics-grid" aria-label="Credit Overview">
@@ -249,6 +350,40 @@
       </main>
     </div>
 
+    <!-- Google Sign-In Setup Dialog -->
+    <dialog id="googleSetupDialog" class="modal">
+      <form method="dialog" class="modal-card modal-wide" id="googleSetupForm">
+        <div class="modal-head">
+          <h3>Connect Sign in with Google</h3>
+          <button type="button" class="btn btn-icon" id="closeGoogleSetupBtn" aria-label="Close">×</button>
+        </div>
+        <p class="panel-sub">
+          To let users sign in with their browser's Google accounts, create a free OAuth 2.0 Web
+          Client ID in Google Cloud Console and paste it below (or into <code>config.js</code>).
+        </p>
+        <div class="setup-steps">
+          <div>1. Open Google Cloud Console → <strong>APIs &amp; Services → Credentials</strong></div>
+          <div>2. Create <strong>OAuth client ID</strong> (Application type: <strong>Web application</strong>)</div>
+          <div>
+            3. Add this Authorized JavaScript origin:
+            <code id="currentOriginCode">—</code>
+          </div>
+        </div>
+        <div class="field">
+          <label for="googleClientIdInput">Google OAuth Client ID</label>
+          <input
+            type="text"
+            id="googleClientIdInput"
+            placeholder="1234567890-abcdef.apps.googleusercontent.com"
+          />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="clearGoogleClientIdBtn">Clear</button>
+          <button type="submit" class="btn btn-primary">Save &amp; Enable Google Sign-In</button>
+        </div>
+      </form>
+    </dialog>
+
     <!-- Edit Item Dialog -->
     <dialog id="editItemDialog" class="modal">
       <form method="dialog" class="modal-card" id="editItemForm">
@@ -307,7 +442,7 @@
           <button type="button" class="btn btn-icon" id="closeBackupDialogBtn" aria-label="Close">×</button>
         </div>
         <p class="panel-sub">
-          Your data is saved automatically in this browser. Export a JSON copy anytime or restore from a file.
+          Your data is saved per account in this browser. Export a JSON copy anytime or restore from a file.
         </p>
         <div class="backup-actions">
           <button type="button" class="btn btn-primary btn-full" id="exportDataBtn">Export JSON Backup</button>
