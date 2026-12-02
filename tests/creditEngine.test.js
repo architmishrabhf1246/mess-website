@@ -137,3 +137,28 @@ test('forwards saved food items constantly across consecutive month resets', () 
     ]
   );
 });
+
+test('setMealQuantityForDate adjusts multi-serving orders cleanly', () => {
+  const dec2 = new Date(2026, 11, 2, 12, 0, 0);
+  let state = CreditEngine.createInitialState(dec2);
+  state = CreditEngine.setMonthlyQuota(state, 1000, dec2);
+  const dosa = CreditEngine.addFoodItem(state, { name: 'Masala Dosa', rate: 60, category: 'Breakfast' }, dec2);
+  state = dosa.state;
+
+  // Order 2 servings at once
+  state = CreditEngine.setMealQuantityForDate(state, dosa.item.id, 2, '2026-12-02', dec2);
+  assert.equal(CreditEngine.getItemCountForDate(state, dosa.item.id, '2026-12-02'), 2);
+  assert.equal(CreditEngine.computeMetrics(state, dec2).remaining, 880);
+
+  // Increase to 3, then reduce to 1, then clear to 0
+  state = CreditEngine.setMealQuantityForDate(state, dosa.item.id, 3, '2026-12-02', dec2);
+  assert.equal(CreditEngine.computeMetrics(state, dec2).remaining, 820);
+
+  state = CreditEngine.setMealQuantityForDate(state, dosa.item.id, 1, '2026-12-02', dec2);
+  assert.equal(CreditEngine.getItemCountForDate(state, dosa.item.id, '2026-12-02'), 1);
+  assert.equal(CreditEngine.computeMetrics(state, dec2).remaining, 940);
+
+  state = CreditEngine.setMealQuantityForDate(state, dosa.item.id, 0, '2026-12-02', dec2);
+  assert.equal(CreditEngine.getItemCountForDate(state, dosa.item.id, '2026-12-02'), 0);
+  assert.equal(CreditEngine.computeMetrics(state, dec2).remaining, 1000);
+});

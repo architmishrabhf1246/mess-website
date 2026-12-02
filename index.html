@@ -12,12 +12,12 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=9" />
+    <link rel="stylesheet" href="styles.css?v=10" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script defer src="config.js?v=9"></script>
-    <script defer src="authEngine.js?v=9"></script>
-    <script defer src="creditEngine.js?v=9"></script>
-    <script defer src="app.js?v=9"></script>
+    <script defer src="config.js?v=10"></script>
+    <script defer src="authEngine.js?v=10"></script>
+    <script defer src="creditEngine.js?v=10"></script>
+    <script defer src="app.js?v=10"></script>
   </head>
   <body>
     <!-- Login View -->
@@ -354,10 +354,24 @@
                 </div>
               </div>
 
-              <label class="inline-check">
-                <input type="checkbox" id="logImmediatelyCheck" />
-                <span>Also check off for <span id="logImmediatelyDateLabel">today</span></span>
-              </label>
+              <div class="inline-check-row">
+                <label class="inline-check">
+                  <input type="checkbox" id="logImmediatelyCheck" />
+                  <span>Also check off for <span id="logImmediatelyDateLabel">today</span></span>
+                </label>
+                <label class="inline-qty" id="logImmediatelyQtyWrap" hidden>
+                  <span>Qty</span>
+                  <input
+                    type="number"
+                    id="logImmediatelyQty"
+                    min="1"
+                    max="50"
+                    step="1"
+                    value="1"
+                    aria-label="Initial serving quantity"
+                  />
+                </label>
+              </div>
 
               <button type="submit" class="btn btn-primary btn-full">Add Food Item</button>
             </form>

@@ -103,6 +103,8 @@
   const itemRateInput = document.getElementById('itemRateInput');
   const itemCategorySelect = document.getElementById('itemCategorySelect');
   const logImmediatelyCheck = document.getElementById('logImmediatelyCheck');
+  const logImmediatelyQtyWrap = document.getElementById('logImmediatelyQtyWrap');
+  const logImmediatelyQty = document.getElementById('logImmediatelyQty');
   const logImmediatelyDateLabel = document.getElementById('logImmediatelyDateLabel');
 
   const logScopeDateBtn = document.getElementById('logScopeDateBtn');
@@ -668,39 +670,43 @@
     rateTag.textContent = `${CE.formatCredits(item.rate)} cr`;
     actions.appendChild(rateTag);
 
-    if (isChecked) {
-      const stepper = document.createElement('div');
-      stepper.className = 'qty-stepper';
+    const stepper = document.createElement('div');
+    stepper.className = 'qty-stepper';
 
-      const minusBtn = document.createElement('button');
-      minusBtn.type = 'button';
-      minusBtn.className = 'qty-btn';
-      minusBtn.title = 'Remove one serving';
-      minusBtn.textContent = '−';
-      minusBtn.addEventListener('click', () => {
-        const next = CE.unlogLatestMealForDate(state, item.id, selectedDate, new Date());
-        saveState(next);
-        render();
-      });
+    const minusBtn = document.createElement('button');
+    minusBtn.type = 'button';
+    minusBtn.className = 'qty-btn';
+    minusBtn.title = 'Remove one serving';
+    minusBtn.setAttribute('aria-label', `Decrease ${item.name} quantity`);
+    minusBtn.textContent = '−';
+    minusBtn.disabled = count === 0;
+    minusBtn.addEventListener('click', () => {
+      if (count <= 0) return;
+      const next = CE.unlogLatestMealForDate(state, item.id, selectedDate, new Date());
+      saveState(next);
+      render();
+      showToast(`Removed 1 ${item.name} (+${CE.formatCredits(item.rate)})`);
+    });
 
-      const qtyVal = document.createElement('span');
-      qtyVal.className = 'qty-count';
-      qtyVal.textContent = `×${count}`;
+    const qtyVal = document.createElement('span');
+    qtyVal.className = 'qty-count';
+    qtyVal.textContent = count > 0 ? `×${count}` : '0';
 
-      const plusBtn = document.createElement('button');
-      plusBtn.type = 'button';
-      plusBtn.className = 'qty-btn';
-      plusBtn.title = 'Add another serving';
-      plusBtn.textContent = '+';
-      plusBtn.addEventListener('click', () => {
-        const next = CE.logMealForDate(state, item.id, selectedDate, new Date());
-        saveState(next);
-        render();
-      });
+    const plusBtn = document.createElement('button');
+    plusBtn.type = 'button';
+    plusBtn.className = 'qty-btn';
+    plusBtn.title = 'Add serving';
+    plusBtn.setAttribute('aria-label', `Increase ${item.name} quantity`);
+    plusBtn.textContent = '+';
+    plusBtn.addEventListener('click', () => {
+      const next = CE.logMealForDate(state, item.id, selectedDate, new Date());
+      saveState(next);
+      render();
+      showToast(`${item.name} ×${count + 1} (-${CE.formatCredits(item.rate)})`);
+    });
 
-      stepper.append(minusBtn, qtyVal, plusBtn);
-      actions.appendChild(stepper);
-    }
+    stepper.append(minusBtn, qtyVal, plusBtn);
+    actions.appendChild(stepper);
 
     const rowTools = document.createElement('div');
     rowTools.className = 'row-tools';
@@ -1099,30 +1105,42 @@
     showToast(`Monthly quota set to ${CE.formatCredits(rawVal)} credits`);
   });
 
+  logImmediatelyCheck.addEventListener('change', () => {
+    logImmediatelyQtyWrap.hidden = !logImmediatelyCheck.checked;
+    if (logImmediatelyCheck.checked) {
+      logImmediatelyQty.value = '1';
+    }
+  });
+
   addItemForm.addEventListener('submit', (e) => {
     e.preventDefault();
     try {
       const name = itemNameInput.value;
       const rate = Number(itemRateInput.value);
       const category = itemCategorySelect.value;
+      const logNow = logImmediatelyCheck.checked;
+      const qty = Math.max(1, Math.min(50, Math.floor(Number(logImmediatelyQty.value) || 1)));
 
       const now = new Date();
       const added = CE.addFoodItem(state, { name, rate, category }, now);
       let next = added.state;
 
-      if (logImmediatelyCheck.checked) {
-        next = CE.logMealForDate(next, added.item.id, selectedDate, now);
+      if (logNow) {
+        next = CE.setMealQuantityForDate(next, added.item.id, qty, selectedDate, now);
       }
 
       saveState(next);
       addItemForm.reset();
       itemCategorySelect.value = category;
+      logImmediatelyQtyWrap.hidden = true;
+      logImmediatelyQty.value = '1';
       currentChecklistPage = 0;
       render();
       itemNameInput.focus();
+      const totalDeducted = CE.roundCredits(added.item.rate * qty);
       showToast(
-        logImmediatelyCheck.checked
-          ? `Added "${added.item.name}" and deducted ${CE.formatCredits(added.item.rate)}`
+        logNow
+          ? `Added "${added.item.name}" ×${qty} (-${CE.formatCredits(totalDeducted)})`
           : `Added "${added.item.name}" (${CE.formatCredits(added.item.rate)} cr) to checklist`
       );
     } catch (err) {

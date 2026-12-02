@@ -322,6 +322,38 @@
     };
   }
 
+  function setMealQuantityForDate(state, itemId, quantity, dateKey, now = new Date()) {
+    let currentState = ensureCurrentMonth(state, now).state;
+    const targetDate = dateKey || getDateKey(now);
+    const desired = Math.max(0, Math.floor(Number(quantity) || 0));
+    const currentCount = getItemCountForDate(currentState, itemId, targetDate);
+
+    if (desired === 0) {
+      return {
+        ...currentState,
+        logs: currentState.logs.filter(
+          (log) => !(log.itemId === itemId && log.date === targetDate)
+        )
+      };
+    }
+
+    if (desired > currentCount) {
+      for (let i = 0; i < desired - currentCount; i++) {
+        currentState = logMealForDate(currentState, itemId, targetDate, now);
+      }
+      return currentState;
+    }
+
+    if (desired < currentCount) {
+      for (let i = 0; i < currentCount - desired; i++) {
+        currentState = unlogLatestMealForDate(currentState, itemId, targetDate, now);
+      }
+      return currentState;
+    }
+
+    return currentState;
+  }
+
   function removeLogEntry(state, logId, now = new Date()) {
     const { state: currentState } = ensureCurrentMonth(state, now);
     return {
@@ -414,6 +446,7 @@
     logMealForDate,
     unlogLatestMealForDate,
     toggleMealCheckedForDate,
+    setMealQuantityForDate,
     removeLogEntry,
     getItemCountForDate,
     computeMetrics
