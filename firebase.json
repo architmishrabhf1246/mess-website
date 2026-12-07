@@ -1,0 +1,19 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "MessLedger",
+        "supportEmail": "mishraarchit2007@gmail.com",
+        "authorizedRedirectUris": [
+          "https://fluent-justice-516413-g2.firebaseapp.com/__/auth/handler",
+          "https://architmishrabhf1246.github.io"
+        ]
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

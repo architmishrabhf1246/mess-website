@@ -1,0 +1,222 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (MessLedger Multi-User App - Web & Android)
+// ===============================================================
+//
+// All user data is strictly owner-scoped under /users/{userId}.
+// No public or cross-user read/write access is permitted anywhere.
+//
+// 1. Collection: users
+//    Document ID: {userId} (must match Firebase Auth request.auth.uid)
+//    Fields:
+//      - email: string (required, 3..254 chars, valid email format) - User email (PII)
+//      - name: string (required, 1..80 chars) - Display name
+//      - provider: string (required, one of ['google', 'email', 'password']) - Auth provider
+//      - updatedAt: timestamp or string (required, string 1..64 chars) - Last profile sync time
+//
+// 2. Subcollection: users/{userId}/months
+//    Document ID: {monthKey} (must match ^[0-9]{4}-(0[1-9]|1[0-2])$)
+//    Fields:
+//      - monthKey: string (required, must equal {monthKey} document ID) - Active/archived month
+//      - monthlyQuota: number (required, 0 <= x <= 10000000) - Monthly credit quota
+//      - quotaSetForMonth: bool (required) - Whether user explicitly set quota for month
+//      - updatedAt: timestamp or string (required, string 1..64 chars) - Last update time
+//
+// 3. Subcollection: users/{userId}/foodItems
+//    Document ID: {itemId}
+//    Fields:
+//      - name: string (required, 1..80 chars) - Food item name
+//      - rate: number (required, 0 < x <= 1000000) - Credit cost per serving
+//      - category: string (required, one of ['Breakfast', 'Lunch', 'Snacks', 'Dinner', 'Beverage', 'Extra'])
+//      - createdAt: timestamp or string (required, immutable on update, string 1..64 chars)
+//      - updatedAt: timestamp or string (required, string 1..64 chars)
+//
+// 4. Subcollection: users/{userId}/logs
+//    Document ID: {logId}
+//    Fields:
+//      - itemId: string (required, 1..120 chars) - Referenced food item ID
+//      - name: string (required, 1..80 chars) - Snapshot of food item name
+//      - rate: number (required, 0 < x <= 1000000) - Snapshot of credit rate
+//      - category: string (required, one of ['Breakfast', 'Lunch', 'Snacks', 'Dinner', 'Beverage', 'Extra'])
+//      - date: string (required, ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$, prefixed by monthKey)
+//      - monthKey: string (required, ^[0-9]{4}-(0[1-9]|1[0-2])$)
+//      - timestamp: timestamp or string (required, string 1..64 chars)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path scoped by userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Standard UID ownership helpers
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required and allowed fields strictly
+    function hasExactFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    // Ensure specified immutable fields were not modified during an update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate bounded non-empty string
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate email format and length bounds
+    function isValidEmail(email) {
+      return isBoundedString(email, 3, 254) &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // Validate timestamp or bounded ISO/date string
+    function isValidTimestampOrString(val) {
+      return val is timestamp || isBoundedString(val, 1, 64);
+    }
+
+    // Validate YYYY-MM month key format
+    function isValidMonthKey(monthKey) {
+      return monthKey is string &&
+        monthKey.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    // Validate YYYY-MM-DD date string format
+    function isValidDateKey(dateStr) {
+      return dateStr is string &&
+        dateStr.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    // Validate allowed food categories
+    function isValidCategory(category) {
+      return category is string &&
+        category in ['Breakfast', 'Lunch', 'Snacks', 'Dinner', 'Beverage', 'Extra'];
+    }
+
+    // Validate allowed authentication providers
+    function isValidProvider(provider) {
+      return provider is string &&
+        provider in ['google', 'email', 'password'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Applied on BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data) {
+      let fields = ['email', 'name', 'provider', 'updatedAt'];
+      return hasExactFields(data, fields) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.name, 1, 80) &&
+        isValidProvider(data.provider) &&
+        isValidTimestampOrString(data.updatedAt);
+    }
+
+    function isValidMonth(data, pathMonthKey) {
+      let fields = ['monthKey', 'monthlyQuota', 'quotaSetForMonth', 'updatedAt'];
+      return isValidMonthKey(pathMonthKey) &&
+        hasExactFields(data, fields) &&
+        data.monthKey is string &&
+        data.monthKey == pathMonthKey &&
+        data.monthlyQuota is number &&
+        data.monthlyQuota >= 0 &&
+        data.monthlyQuota <= 10000000 &&
+        data.quotaSetForMonth is bool &&
+        isValidTimestampOrString(data.updatedAt);
+    }
+
+    function isValidFoodItem(data) {
+      let fields = ['name', 'rate', 'category', 'createdAt', 'updatedAt'];
+      return hasExactFields(data, fields) &&
+        isBoundedString(data.name, 1, 80) &&
+        data.rate is number &&
+        data.rate > 0 &&
+        data.rate <= 1000000 &&
+        isValidCategory(data.category) &&
+        isValidTimestampOrString(data.createdAt) &&
+        isValidTimestampOrString(data.updatedAt);
+    }
+
+    function isValidLog(data) {
+      let fields = ['itemId', 'name', 'rate', 'category', 'date', 'monthKey', 'timestamp'];
+      return hasExactFields(data, fields) &&
+        isBoundedString(data.itemId, 1, 120) &&
+        isBoundedString(data.name, 1, 80) &&
+        data.rate is number &&
+        data.rate > 0 &&
+        data.rate <= 1000000 &&
+        isValidCategory(data.category) &&
+        isValidDateKey(data.date) &&
+        isValidMonthKey(data.monthKey) &&
+        data.date.matches('^' + data.monthKey + '-(0[1-9]|[12][0-9]|3[01])$') &&
+        isValidTimestampOrString(data.timestamp);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile document (contains PII: email, name) - strictly owner-only
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && uidUnchanged() && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && uidNotModified() && isValidUser(request.resource.data);
+      allow delete: if isOwner(userId);
+
+      // Monthly quota state and historical month summaries
+      match /months/{monthKey} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidMonth(request.resource.data, monthKey);
+        allow update: if isOwner(userId) && isValidMonth(request.resource.data, monthKey);
+        allow delete: if isOwner(userId) && isValidMonthKey(monthKey);
+      }
+
+      // Saved food menu items
+      match /foodItems/{itemId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidFoodItem(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isValidFoodItem(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      // Daily meal consumption logs
+      match /logs/{logId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidLog(request.resource.data);
+        allow update: if isOwner(userId) && isValidLog(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny all other reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

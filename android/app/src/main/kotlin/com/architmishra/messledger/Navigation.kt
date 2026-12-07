@@ -1,0 +1,52 @@
+package com.architmishra.messledger
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.architmishra.messledger.ui.LoginScreen
+import com.architmishra.messledger.ui.MessDashboardScreen
+import com.architmishra.messledger.ui.MessViewModel
+
+@Composable
+fun MainNavigation(viewModel: MessViewModel = viewModel()) {
+  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val context = LocalContext.current
+
+  Crossfade(targetState = uiState.userUid != null, label = "authCrossfade") { loggedIn ->
+    if (!loggedIn) {
+      LoginScreen(
+        isBusy = uiState.isAuthBusy,
+        errorText = uiState.authError,
+        onGoogleClick = { viewModel.signInWithGoogle(context) },
+        onEmailSubmit = { email, password, name ->
+          viewModel.signInWithEmail(email, password, name)
+        }
+      )
+    } else {
+      MessDashboardScreen(
+        uiState = uiState,
+        onSaveQuota = viewModel::saveMonthlyQuota,
+        onToggleQuotaEditor = viewModel::toggleQuotaEditor,
+        onDismissRolloverBanner = viewModel::dismissRolloverBanner,
+        onAddFoodItem = viewModel::addFoodItem,
+        onUpdateFoodItem = viewModel::updateFoodItem,
+        onDeleteFoodItem = viewModel::deleteFoodItem,
+        onToggleMealChecked = viewModel::toggleMealChecked,
+        onIncrementMeal = viewModel::incrementMeal,
+        onDecrementMeal = viewModel::decrementMeal,
+        onRemoveLog = viewModel::removeLog,
+        onShiftDate = viewModel::shiftDate,
+        onSelectToday = viewModel::selectToday,
+        onSetDate = viewModel::setDate,
+        onSearchChange = viewModel::setSearchQuery,
+        onCategoryChange = viewModel::setCategory,
+        onLogScopeChange = viewModel::setLogScope,
+        onSignOut = viewModel::signOut,
+        onClearToast = viewModel::clearToast
+      )
+    }
+  }
+}

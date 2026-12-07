@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "664449661059",
+    "project_id": "fluent-justice-516413-g2",
+    "storage_bucket": "fluent-justice-516413-g2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:664449661059:android:e8f662b91d0ed7c14dc3b6",
+        "android_client_info": {
+          "package_name": "com.architmishra.messledger"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "664449661059-ph3ej1vaqpev2p49if7ru5mttmh0k0g3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.architmishra.messledger",
+            "certificate_hash": "a772d8de139248aaab5cc194ff6521dc2b18777f"
+          }
+        },
+        {
+          "client_id": "664449661059-ncrm84e20sjifepasdt688305up2jk53.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCXYvwG9VnVNefsgbZXrOHvNYBclOJl_PM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "664449661059-el89u2r80uc152bkd3psjjskf3gqbb4r.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -8,6 +8,9 @@
 
   let currentAccount = null;
   let state = null;
+  let cloudUid = null;
+  let cloudUnsub = null;
+  let cloudAuthBound = false;
   let selectedDate = CE.getDateKey(new Date());
   let activeCategory = 'All';
   let searchQuery = '';
@@ -236,7 +239,131 @@
     }
   }
 
-  function enterAccount(account) {
+  function stopCloudSync() {
+    if (cloudUnsub) {
+      cloudUnsub();
+      cloudUnsub = null;
+    }
+    cloudUid = null;
+  }
+
+  function applyRemoteLedger(remote) {
+    if (!currentAccount) return;
+    const now = new Date();
+    const activeMonthKey = CE.getMonthKey(now);
+
+    if (
+      remote.monthsMap.size === 0 &&
+      remote.foodItems.length === 0 &&
+      remote.logs.length === 0
+    ) {
+      const migratedFlag = `mess_cloud_migrated:${cloudUid}`;
+      const hasLocalData =
+        state &&
+        (state.monthlyQuota > 0 ||
+          state.quotaSetForMonth ||
+          state.foodItems.length > 0 ||
+          state.logs.length > 0 ||
+          state.history.length > 0);
+      if (hasLocalData && localStorage.getItem(migratedFlag) !== '1') {
+        localStorage.setItem(migratedFlag, '1');
+        window.MessCloud.migrateLocalStateToCloud(cloudUid, state).catch((err) => {
+          console.error('Cloud migration failed:', err);
+        });
+        return;
+      }
+    }
+
+    const activeMonthDoc = remote.monthsMap.get(activeMonthKey);
+    const currentLogs = remote.logs.filter((l) => l.monthKey === activeMonthKey || l.date.startsWith(activeMonthKey));
+
+    const logsByMonth = new Map();
+    for (const log of remote.logs) {
+      const mk = log.monthKey || String(log.date || '').slice(0, 7);
+      if (!mk || mk >= activeMonthKey) continue;
+      if (!logsByMonth.has(mk)) logsByMonth.set(mk, []);
+      logsByMonth.get(mk).push(log);
+    }
+
+    const historyKeys = new Set([...logsByMonth.keys()]);
+    for (const [mk] of remote.monthsMap.entries()) {
+      if (mk < activeMonthKey) historyKeys.add(mk);
+    }
+
+    const history = Array.from(historyKeys)
+      .sort((a, b) => (a < b ? 1 : -1))
+      .map((mk) => {
+        const mDoc = remote.monthsMap.get(mk);
+        const mLogs = logsByMonth.get(mk) || [];
+        const quota = CE.roundCredits(mDoc ? mDoc.monthlyQuota : 0);
+        const spent = CE.roundCredits(mLogs.reduce((sum, l) => sum + CE.roundCredits(l.rate), 0));
+        return {
+          month: mk,
+          quota,
+          spent,
+          remaining: CE.roundCredits(quota - spent),
+          mealCount: mLogs.length,
+          logs: mLogs
+        };
+      })
+      .filter((h) => h.quota > 0 || h.mealCount > 0);
+
+    const nextState = {
+      version: 1,
+      activeMonth: activeMonthKey,
+      monthlyQuota: CE.roundCredits(activeMonthDoc ? activeMonthDoc.monthlyQuota : 0),
+      quotaSetForMonth: Boolean(activeMonthDoc && activeMonthDoc.quotaSetForMonth),
+      foodItems: remote.foodItems.map((item) => ({
+        id: item.id,
+        name: item.name,
+        rate: CE.roundCredits(item.rate),
+        category: item.category,
+        createdAt: item.createdAt
+      })),
+      logs: currentLogs.map((l) => ({
+        id: l.id,
+        itemId: l.itemId,
+        name: l.name,
+        rate: CE.roundCredits(l.rate),
+        category: l.category,
+        date: l.date,
+        timestamp: l.timestamp
+      })),
+      history
+    };
+
+    saveState(nextState);
+    if (document.activeElement !== quotaInput) {
+      quotaFormOpen = !nextState.quotaSetForMonth;
+    }
+    renderUserChip();
+    render();
+  }
+
+  function startCloudSync(uid) {
+    if (!uid || !window.MessCloud || !window.MessCloud.isConfigured()) return;
+    if (cloudUid === uid && cloudUnsub) return;
+    stopCloudSync();
+    cloudUid = uid;
+    renderUserChip();
+    cloudUnsub = window.MessCloud.subscribeUserLedger(
+      uid,
+      applyRemoteLedger,
+      (err) => {
+        console.error('Firestore listener error:', err);
+      }
+    );
+  }
+
+  function cloudSync(action) {
+    if (!cloudUid || !window.MessCloud || !window.MessCloud.isConfigured()) return;
+    Promise.resolve(action(cloudUid)).catch((err) => {
+      console.error('Cloud sync write error:', err);
+      showToast('Saved locally — cloud sync will retry when online.');
+    });
+  }
+
+  function enterAccount(account, uidOverride) {
     currentAccount = account;
     saveSession(account);
     state = loadUserState(account.email);
@@ -250,15 +377,33 @@
     loginView.hidden = true;
     appView.hidden = false;
 
+    const fbUser = window.MessCloud && window.MessCloud.getCurrentUser();
+    const effectiveUid =
+      uidOverride ||
+      (fbUser && fbUser.email && AE.normalizeEmail(fbUser.email) === account.email ? fbUser.uid : null);
+    if (effectiveUid) {
+      startCloudSync(effectiveUid);
+    } else {
+      stopCloudSync();
+    }
+
     renderUserChip();
     render();
     showToast(`Signed in as ${account.name}`);
   }
 
-  function signOutToLogin() {
+  async function signOutToLogin() {
+    stopCloudSync();
     clearSession();
     currentAccount = null;
     state = null;
+    if (window.MessCloud && window.MessCloud.isConfigured()) {
+      try {
+        await window.MessCloud.signOut();
+      } catch {
+        // Ignore Firebase sign-out errors
+      }
+    }
     if (window.google && window.google.accounts && window.google.accounts.id) {
       try {
         window.google.accounts.id.disableAutoSelect();
@@ -276,7 +421,9 @@
   function renderUserChip() {
     if (!currentAccount) return;
     userDisplayName.textContent = currentAccount.name;
-    userEmailText.textContent = currentAccount.email;
+    userEmailText.textContent = cloudUid
+      ? `${currentAccount.email} • Cloud`
+      : `${currentAccount.email} • Local`;
 
     if (currentAccount.picture) {
       userAvatarImg.src = currentAccount.picture;
@@ -291,7 +438,21 @@
     }
   }
 
-  function handleGoogleCredentialResponse(response) {
+  async function waitForMessCloud(timeoutMs = 2500) {
+    if (window.MessCloud) return window.MessCloud;
+    return new Promise((resolve) => {
+      const done = () => {
+        window.removeEventListener('messcloud-ready', onReady);
+        clearTimeout(timer);
+        resolve(window.MessCloud || null);
+      };
+      const onReady = () => done();
+      const timer = setTimeout(done, timeoutMs);
+      window.addEventListener('messcloud-ready', onReady);
+    });
+  }
+
+  async function handleGoogleCredentialResponse(response) {
     if (!response || !response.credential) {
       showLoginError('Google sign-in did not return a credential.');
       return;
@@ -300,7 +461,19 @@
       const accounts = loadAccounts();
       const res = AE.signInWithGoogleJwt(accounts, response.credential, new Date());
       saveAccounts(res.accounts);
-      enterAccount(res.account);
+
+      let uid = null;
+      const mc = await waitForMessCloud();
+      if (mc && mc.isConfigured()) {
+        try {
+          const fbUser = await mc.signInWithGoogleIdToken(response.credential);
+          uid = fbUser ? fbUser.uid : null;
+        } catch (fbErr) {
+          console.error('Firebase Google auth failed:', fbErr);
+        }
+      }
+
+      enterAccount(res.account, uid);
     } catch (err) {
       showLoginError(err.message || 'Google sign-in failed.');
     }
@@ -622,6 +795,7 @@
     checkbox.checked = isChecked;
     checkbox.setAttribute('aria-label', `Check ${item.name} (${CE.formatCredits(item.rate)} credits)`);
     checkbox.addEventListener('change', () => {
+      const prevIds = new Set(state.logs.map((l) => l.id));
       const next = CE.toggleMealCheckedForDate(
         state,
         item.id,
@@ -629,8 +803,17 @@
         selectedDate,
         new Date()
       );
+      const addedLogs = next.logs.filter((l) => !prevIds.has(l.id));
+      const removedIds = state.logs
+        .filter((l) => l.itemId === item.id && l.date === selectedDate)
+        .map((l) => l.id);
       saveState(next);
       render();
+      if (checkbox.checked) {
+        for (const l of addedLogs) cloudSync((uid) => window.MessCloud.createLogDoc(uid, l));
+      } else {
+        cloudSync((uid) => window.MessCloud.deleteLogDocs(uid, removedIds));
+      }
       showToast(
         checkbox.checked
           ? `Deducted ${CE.formatCredits(item.rate)} for ${item.name}`
@@ -683,8 +866,11 @@
     minusBtn.addEventListener('click', () => {
       if (count <= 0) return;
       const next = CE.unlogLatestMealForDate(state, item.id, selectedDate, new Date());
+      const nextIds = new Set(next.logs.map((l) => l.id));
+      const removedIds = state.logs.filter((l) => !nextIds.has(l.id)).map((l) => l.id);
       saveState(next);
       render();
+      cloudSync((uid) => window.MessCloud.deleteLogDocs(uid, removedIds));
       showToast(`Removed 1 ${item.name} (+${CE.formatCredits(item.rate)})`);
     });
 
@@ -699,9 +885,12 @@
     plusBtn.setAttribute('aria-label', `Increase ${item.name} quantity`);
     plusBtn.textContent = '+';
     plusBtn.addEventListener('click', () => {
+      const prevIds = new Set(state.logs.map((l) => l.id));
       const next = CE.logMealForDate(state, item.id, selectedDate, new Date());
+      const addedLogs = next.logs.filter((l) => !prevIds.has(l.id));
       saveState(next);
       render();
+      for (const l of addedLogs) cloudSync((uid) => window.MessCloud.createLogDoc(uid, l));
       showToast(`${item.name} ×${count + 1} (-${CE.formatCredits(item.rate)})`);
     });
 
@@ -729,6 +918,7 @@
       const next = CE.deleteFoodItem(state, item.id, new Date());
       saveState(next);
       render();
+      cloudSync((uid) => window.MessCloud.deleteFoodItemDoc(uid, item.id));
       showToast(`Removed "${item.name}" from saved items`);
     });
 
@@ -900,6 +1090,7 @@
         const next = CE.removeLogEntry(state, log.id, new Date());
         saveState(next);
         render();
+        cloudSync((uid) => window.MessCloud.deleteLogDocs(uid, [log.id]));
         showToast(`Restored ${CE.formatCredits(log.rate)} credits`);
       });
 
@@ -972,19 +1163,26 @@
     e.preventDefault();
     loginErrorText.hidden = true;
     try {
+      const email = loginEmailInput.value;
+      const name = loginNameInput.value;
+      const password = loginPasswordInput.value;
       const accounts = loadAccounts();
+
+      let uid = null;
+      const mc = await waitForMessCloud(1500);
+      if (mc && mc.isConfigured() && password && password.length >= 6) {
+        const fbUser = await mc.signInOrRegisterEmail(email, password, name);
+        uid = fbUser ? fbUser.uid : null;
+      }
+
       const res = await AE.signInWithEmail(
         accounts,
-        {
-          email: loginEmailInput.value,
-          name: loginNameInput.value,
-          password: loginPasswordInput.value
-        },
+        { email, name, password },
         new Date()
       );
       saveAccounts(res.accounts);
       emailLoginForm.reset();
-      enterAccount(res.account);
+      enterAccount(res.account, uid);
     } catch (err) {
       showLoginError(err.message || 'Could not sign in.');
     }
@@ -1102,6 +1300,7 @@
       sessionStorage.removeItem(`mess_just_rolled_over:${currentAccount.email}`);
     }
     render();
+    cloudSync((uid) => window.MessCloud.saveMonthQuota(uid, next.activeMonth, next.monthlyQuota, true));
     showToast(`Monthly quota set to ${CE.formatCredits(rawVal)} credits`);
   });
 
@@ -1125,8 +1324,11 @@
       const added = CE.addFoodItem(state, { name, rate, category }, now);
       let next = added.state;
 
+      let addedLogs = [];
       if (logNow) {
+        const prevIds = new Set(next.logs.map((l) => l.id));
         next = CE.setMealQuantityForDate(next, added.item.id, qty, selectedDate, now);
+        addedLogs = next.logs.filter((l) => !prevIds.has(l.id));
       }
 
       saveState(next);
@@ -1137,6 +1339,8 @@
       currentChecklistPage = 0;
       render();
       itemNameInput.focus();
+      cloudSync((uid) => window.MessCloud.saveFoodItem(uid, added.item));
+      for (const l of addedLogs) cloudSync((uid) => window.MessCloud.createLogDoc(uid, l));
       const totalDeducted = CE.roundCredits(added.item.rate * qty);
       showToast(
         logNow
@@ -1216,19 +1420,17 @@
   editItemForm.addEventListener('submit', (e) => {
     e.preventDefault();
     try {
-      const next = CE.updateFoodItem(
-        state,
-        editItemId.value,
-        {
-          name: editItemName.value,
-          rate: Number(editItemRate.value),
-          category: editItemCategory.value
-        },
-        new Date()
-      );
+      const itemId = editItemId.value;
+      const updates = {
+        name: editItemName.value.trim(),
+        rate: Number(editItemRate.value),
+        category: editItemCategory.value
+      };
+      const next = CE.updateFoodItem(state, itemId, updates, new Date());
       saveState(next);
       editItemDialog.close();
       render();
+      cloudSync((uid) => window.MessCloud.updateFoodItemDoc(uid, itemId, updates));
       showToast('Food item updated');
     } catch (err) {
       showToast(err.message || 'Failed to update item.');
@@ -1270,6 +1472,7 @@
       quotaFormOpen = !restored.quotaSetForMonth;
       backupDialog.close();
       render();
+      cloudSync((uid) => window.MessCloud.migrateLocalStateToCloud(uid, restored));
       showToast('Backup restored successfully');
     } catch {
       showToast('Invalid backup JSON file.');
@@ -1300,6 +1503,39 @@
   window.addEventListener('load', () => {
     if (!loginView.hidden) initGoogleSignIn();
   });
+
+  function bindCloudAuth() {
+    if (cloudAuthBound || !window.MessCloud || !window.MessCloud.isConfigured()) return;
+    cloudAuthBound = true;
+    window.MessCloud.observeAuth((fbUser) => {
+      if (!fbUser || !fbUser.email) return;
+      const fbEmail = AE.normalizeEmail(fbUser.email);
+      if (currentAccount && currentAccount.email === fbEmail) {
+        startCloudSync(fbUser.uid);
+        return;
+      }
+      if (!currentAccount) {
+        const accounts = loadAccounts();
+        const upserted = AE.upsertAccount(
+          accounts,
+          {
+            email: fbEmail,
+            name: fbUser.displayName || AE.deriveNameFromEmail(fbEmail),
+            picture: fbUser.photoURL || '',
+            provider: fbUser.providerData.some((p) => p.providerId === 'google.com')
+              ? 'google'
+              : 'email'
+          },
+          new Date()
+        );
+        saveAccounts(upserted.accounts);
+        enterAccount(upserted.account, fbUser.uid);
+      }
+    });
+  }
+
+  window.addEventListener('messcloud-ready', bindCloudAuth);
+  bindCloudAuth();
 
   // Boot session
   const existingSession = loadSession();
