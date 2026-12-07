@@ -175,23 +175,49 @@ class MessViewModel(
     }
   }
 
-  fun signInWithEmail(email: String, password: String, name: String) {
+  fun signInWithEmail(email: String, password: String) {
     val cleanEmail = email.trim()
     if (!Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
       _uiState.update { it.copy(authError = "Please enter a valid email address.") }
       return
     }
     if (password.length < 6) {
-      _uiState.update { it.copy(authError = "Enter at least a 6-character passcode to sync.") }
+      _uiState.update { it.copy(authError = "Password must be at least 6 characters.") }
       return
     }
     viewModelScope.launch {
       _uiState.update { it.copy(isAuthBusy = true, authError = null) }
       try {
-        repo.signInOrRegisterEmail(cleanEmail, password, name)
+        repo.signInWithEmailOnly(cleanEmail, password)
       } catch (err: Exception) {
         _uiState.update {
           it.copy(isAuthBusy = false, authError = err.message ?: "Sign-in failed.")
+        }
+      }
+    }
+  }
+
+  fun registerWithEmail(email: String, password: String, confirmPassword: String, name: String) {
+    val cleanEmail = email.trim()
+    if (!Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+      _uiState.update { it.copy(authError = "Please enter a valid email address.") }
+      return
+    }
+    if (password.length < 6) {
+      _uiState.update { it.copy(authError = "Password must be at least 6 characters.") }
+      return
+    }
+    if (password != confirmPassword) {
+      _uiState.update { it.copy(authError = "Passwords do not match.") }
+      return
+    }
+    viewModelScope.launch {
+      _uiState.update { it.copy(isAuthBusy = true, authError = null) }
+      try {
+        repo.registerWithEmail(cleanEmail, password, name)
+      } catch (err: Exception) {
+        _uiState.update {
+          it.copy(isAuthBusy = false, authError = err.message ?: "Could not create account.")
         }
       }
     }

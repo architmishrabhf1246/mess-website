@@ -1,6 +1,5 @@
 package com.architmishra.messledger.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -70,12 +68,14 @@ fun LoginScreen(
   isBusy: Boolean,
   errorText: String?,
   onGoogleClick: () -> Unit,
-  onEmailSubmit: (email: String, password: String, name: String) -> Unit
+  onSignInEmail: (email: String, password: String) -> Unit,
+  onSignUpEmail: (email: String, password: String, confirmPassword: String, name: String) -> Unit
 ) {
+  var isNewUserMode by remember { mutableStateOf(false) }
   var email by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
+  var confirmPassword by remember { mutableStateOf("") }
   var name by remember { mutableStateOf("") }
-  var showNameField by remember { mutableStateOf(false) }
 
   val bgBrush = Brush.verticalGradient(
     colors = listOf(
@@ -186,7 +186,7 @@ fun LoginScreen(
         ) {
           HorizontalDivider(modifier = Modifier.weight(1f), color = MessBorder)
           Text(
-            text = "OR SIGN IN WITH EMAIL",
+            text = "OR USE EMAIL & PASSWORD",
             color = MessTextMuted,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
@@ -195,7 +195,37 @@ fun LoginScreen(
           HorizontalDivider(modifier = Modifier.weight(1f), color = MessBorder)
         }
 
-        // Email + Password
+        // Existing User / New User segmented selector
+        Surface(
+          shape = RoundedCornerShape(10.dp),
+          color = MessSurfaceSubtle,
+          border = BorderStroke(1.dp, MessBorder),
+          modifier = Modifier.fillMaxWidth()
+        ) {
+          Row(modifier = Modifier.padding(3.dp)) {
+            listOf(false to "Existing User", true to "New User (Sign Up)").forEach { (isSignUp, label) ->
+              val active = isNewUserMode == isSignUp
+              Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (active) MessSurface else Color.Transparent,
+                shadowElevation = if (active) 1.dp else 0.dp,
+                modifier = Modifier
+                  .weight(1f)
+                  .clickable(enabled = !isBusy) { isNewUserMode = isSignUp }
+              ) {
+                Text(
+                  text = label,
+                  color = if (active) MessText else MessTextMuted,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  textAlign = TextAlign.Center,
+                  modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp)
+                )
+              }
+            }
+          }
+        }
+
         val fieldColors = OutlinedTextFieldDefaults.colors(
           focusedBorderColor = MessAccent,
           unfocusedBorderColor = MessBorderStrong,
@@ -206,6 +236,21 @@ fun LoginScreen(
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          if (isNewUserMode) {
+            OutlinedTextField(
+              value = name,
+              onValueChange = { name = it },
+              label = { Text("Full Name") },
+              placeholder = { Text("Your name") },
+              singleLine = true,
+              enabled = !isBusy,
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+              shape = RoundedCornerShape(10.dp),
+              colors = fieldColors,
+              modifier = Modifier.fillMaxWidth()
+            )
+          }
+
           OutlinedTextField(
             value = email,
             onValueChange = { email = it },
@@ -225,19 +270,19 @@ fun LoginScreen(
           OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Passcode (6+ characters)") },
-            placeholder = { Text("Required for cloud sync") },
+            label = { Text(if (isNewUserMode) "Create Password (6+ chars)" else "Password") },
+            placeholder = { Text(if (isNewUserMode) "At least 6 characters" else "Enter password") },
             singleLine = true,
             enabled = !isBusy,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(
               keyboardType = KeyboardType.Password,
-              imeAction = if (showNameField) ImeAction.Next else ImeAction.Done
+              imeAction = if (isNewUserMode) ImeAction.Next else ImeAction.Done
             ),
             keyboardActions = KeyboardActions(
               onDone = {
-                if (!showNameField && !isBusy) {
-                  onEmailSubmit(email, password, name)
+                if (!isNewUserMode && !isBusy) {
+                  onSignInEmail(email, password)
                 }
               }
             ),
@@ -246,50 +291,30 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth()
           )
 
-          Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = MessSurfaceSubtle,
-            border = BorderStroke(1.dp, MessBorder),
-            modifier = Modifier.fillMaxWidth()
-          ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-              Row(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .clickable { showNameField = !showNameField },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-              ) {
-                Text(
-                  text = "Add display name (optional)",
-                  color = MessTextMuted,
-                  fontSize = 13.sp,
-                  fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                  text = if (showNameField) "−" else "+",
-                  color = MessAccent,
-                  fontSize = 16.sp,
-                  fontWeight = FontWeight.Bold
-                )
-              }
-
-              AnimatedVisibility(visible = showNameField) {
-                OutlinedTextField(
-                  value = name,
-                  onValueChange = { name = it },
-                  label = { Text("Name") },
-                  placeholder = { Text("Your name") },
-                  singleLine = true,
-                  enabled = !isBusy,
-                  shape = RoundedCornerShape(10.dp),
-                  colors = fieldColors,
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp)
-                )
-              }
-            }
+          if (isNewUserMode) {
+            OutlinedTextField(
+              value = confirmPassword,
+              onValueChange = { confirmPassword = it },
+              label = { Text("Confirm Password") },
+              placeholder = { Text("Re-enter password") },
+              singleLine = true,
+              enabled = !isBusy,
+              visualTransformation = PasswordVisualTransformation(),
+              keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done
+              ),
+              keyboardActions = KeyboardActions(
+                onDone = {
+                  if (!isBusy) {
+                    onSignUpEmail(email, password, confirmPassword, name)
+                  }
+                }
+              ),
+              shape = RoundedCornerShape(10.dp),
+              colors = fieldColors,
+              modifier = Modifier.fillMaxWidth()
+            )
           }
         }
 
@@ -310,7 +335,13 @@ fun LoginScreen(
         }
 
         Button(
-          onClick = { onEmailSubmit(email, password, name) },
+          onClick = {
+            if (isNewUserMode) {
+              onSignUpEmail(email, password, confirmPassword, name)
+            } else {
+              onSignInEmail(email, password)
+            }
+          },
           enabled = !isBusy,
           modifier = Modifier
             .fillMaxWidth()
@@ -329,7 +360,7 @@ fun LoginScreen(
             )
           } else {
             Text(
-              text = "Continue with Email",
+              text = if (isNewUserMode) "Create Account" else "Sign In with Email",
               fontWeight = FontWeight.SemiBold,
               fontSize = 15.sp
             )
@@ -337,7 +368,7 @@ fun LoginScreen(
         }
 
         Text(
-          text = "Use the same Google account or email & passcode on the website to sync live.",
+          text = "Already have data on the website? Open the website once, tap Sync to Cloud, and sign in here with the same account.",
           color = MessTextMuted,
           fontSize = 12.sp,
           textAlign = TextAlign.Center,
@@ -356,7 +387,8 @@ private fun LoginScreenPreview() {
       isBusy = false,
       errorText = null,
       onGoogleClick = {},
-      onEmailSubmit = { _, _, _ -> }
+      onSignInEmail = { _, _ -> },
+      onSignUpEmail = { _, _, _, _ -> }
     )
   }
 }

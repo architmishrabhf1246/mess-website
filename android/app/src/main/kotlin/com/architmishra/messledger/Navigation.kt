@@ -21,8 +21,11 @@ fun MainNavigation(viewModel: MessViewModel = viewModel()) {
         isBusy = uiState.isAuthBusy,
         errorText = uiState.authError,
         onGoogleClick = { viewModel.signInWithGoogle(context) },
-        onEmailSubmit = { email, password, name ->
-          viewModel.signInWithEmail(email, password, name)
+        onSignInEmail = { email, password ->
+          viewModel.signInWithEmail(email, password)
+        },
+        onSignUpEmail = { email, password, confirmPassword, name ->
+          viewModel.registerWithEmail(email, password, confirmPassword, name)
         }
       )
     } else {

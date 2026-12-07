@@ -12,13 +12,13 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=11" />
+    <link rel="stylesheet" href="styles.css?v=13" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script defer src="config.js?v=11"></script>
-    <script defer src="authEngine.js?v=11"></script>
-    <script defer src="creditEngine.js?v=11"></script>
-    <script type="module" src="firebaseSync.js?v=11"></script>
-    <script defer src="app.js?v=11"></script>
+    <script defer src="config.js?v=13"></script>
+    <script defer src="authEngine.js?v=13"></script>
+    <script defer src="creditEngine.js?v=13"></script>
+    <script type="module" src="firebaseSync.js?v=13"></script>
+    <script defer src="app.js?v=13"></script>
   </head>
   <body>
     <!-- Login View -->
@@ -51,10 +51,31 @@
           </div>
         </div>
 
-        <div class="auth-divider"><span>or sign in with email</span></div>
+        <div class="auth-divider"><span>or use email &amp; password</span></div>
 
-        <!-- Email Sign-In Form -->
+        <div class="segmented auth-mode-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" class="seg-btn active" id="authModeSignInBtn" role="tab" aria-selected="true">
+            Existing User
+          </button>
+          <button type="button" class="seg-btn" id="authModeSignUpBtn" role="tab" aria-selected="false">
+            New User (Sign Up)
+          </button>
+        </div>
+
+        <!-- Email Sign-In / Sign-Up Form -->
         <form id="emailLoginForm" class="login-form">
+          <div class="field" id="loginNameField" hidden>
+            <label for="loginNameInput">Full Name</label>
+            <input
+              type="text"
+              id="loginNameInput"
+              class="input-control"
+              placeholder="Your name"
+              maxlength="40"
+              autocomplete="name"
+            />
+          </div>
+
           <div class="field">
             <label for="loginEmailInput">Email Address</label>
             <input
@@ -67,36 +88,33 @@
             />
           </div>
 
-          <details class="optional-fields" id="optionalLoginFields">
-            <summary>Add display name or passcode (optional)</summary>
-            <div class="field-row optional-grid">
-              <div class="field">
-                <label for="loginNameInput">Name</label>
-                <input
-                  type="text"
-                  id="loginNameInput"
-                  class="input-control"
-                  placeholder="Your name"
-                  maxlength="40"
-                  autocomplete="name"
-                />
-              </div>
-              <div class="field">
-                <label for="loginPasswordInput">Passcode</label>
-                <input
-                  type="password"
-                  id="loginPasswordInput"
-                  class="input-control"
-                  placeholder="Optional lock"
-                  autocomplete="current-password"
-                />
-              </div>
-            </div>
-          </details>
+          <div class="field">
+            <label for="loginPasswordInput" id="loginPasswordLabel">Password</label>
+            <input
+              type="password"
+              id="loginPasswordInput"
+              class="input-control"
+              placeholder="Enter password (6+ chars)"
+              autocomplete="current-password"
+            />
+          </div>
+
+          <div class="field" id="loginConfirmField" hidden>
+            <label for="loginConfirmPasswordInput">Confirm Password</label>
+            <input
+              type="password"
+              id="loginConfirmPasswordInput"
+              class="input-control"
+              placeholder="Re-enter password"
+              autocomplete="new-password"
+            />
+          </div>
 
           <p class="form-error" id="loginErrorText" hidden></p>
 
-          <button type="submit" class="btn btn-primary btn-lg btn-full">Continue with Email</button>
+          <button type="submit" class="btn btn-primary btn-lg btn-full" id="emailSubmitBtn">
+            Sign In with Email
+          </button>
         </form>
 
         <!-- Saved Accounts on this Browser -->
@@ -133,9 +151,19 @@
             <span class="pill-count" id="historyCountBadge" hidden>0</span>
           </button>
           <button type="button" class="btn btn-ghost" id="backupBtn">Backup</button>
-          <button type="button" class="btn btn-ghost" id="logoutBtn">Log Out</button>
+          <button type="button" class="btn btn-logout" id="logoutBtn">Log Out</button>
         </div>
       </header>
+
+      <div class="rollover-banner info-banner" id="cloudConnectBanner" hidden>
+        <div>
+          <strong>Sync to Android App:</strong> Your data here is saved only in this browser.
+          Connect Cloud Sync to upload your quota and food items to your account.
+        </div>
+        <div class="banner-actions">
+          <button type="button" class="btn btn-small btn-primary" id="connectCloudBtn">Sync to Cloud</button>
+        </div>
+      </div>
 
       <div class="rollover-banner" id="rolloverBanner" hidden>
         <div>

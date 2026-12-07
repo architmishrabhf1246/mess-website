@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -30,12 +31,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -164,6 +167,14 @@ fun MessDashboardScreen(
 
   Scaffold(
     containerColor = MessBg,
+    topBar = {
+      PinnedTopBar(
+        monthInfo = "${metrics.monthLabel} • Day ${metrics.dayOfMonth}/${metrics.totalDaysInMonth}",
+        pastCount = uiState.pastMonths.size,
+        onHistoryClick = { showHistoryDialog = true },
+        onSignOutClick = onSignOut
+      )
+    },
     snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
   ) { innerPadding ->
     LazyColumn(
@@ -175,14 +186,11 @@ fun MessDashboardScreen(
       contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-      // 1. Topbar
+      // 1. User Account Chip
       item {
-        TopHeaderSection(
+        UserAccountBanner(
           userName = uiState.userName,
           userEmail = uiState.userEmail,
-          monthInfo = "${metrics.monthLabel} • Day ${metrics.dayOfMonth} of ${metrics.totalDaysInMonth} • Resets 1st",
-          pastCount = uiState.pastMonths.size,
-          onHistoryClick = { showHistoryDialog = true },
           onSignOutClick = onSignOut
         )
       }
@@ -347,140 +355,153 @@ fun MessDashboardScreen(
 }
 
 @Composable
-private fun TopHeaderSection(
-  userName: String,
-  userEmail: String,
+private fun PinnedTopBar(
   monthInfo: String,
   pastCount: Int,
   onHistoryClick: () -> Unit,
   onSignOutClick: () -> Unit
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-      Box(
-        modifier = Modifier
-          .size(42.dp)
-          .clip(RoundedCornerShape(12.dp))
-          .background(MessAccent),
-        contentAlignment = Alignment.Center
-      ) {
-        Text("M", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
-      }
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = "MessLedger",
-          color = MessText,
-          fontWeight = FontWeight.ExtraBold,
-          fontSize = 20.sp
-        )
-        Text(
-          text = monthInfo,
-          color = MessTextMuted,
-          fontSize = 12.sp
-        )
-      }
-    }
-
-    // User chip + Actions
-    Surface(
-      shape = RoundedCornerShape(12.dp),
-      color = MessSurface,
-      border = BorderStroke(1.dp, MessBorder),
-      modifier = Modifier.fillMaxWidth()
-    ) {
+  Surface(
+    color = MessSurface,
+    shadowElevation = 2.dp
+  ) {
+    Column {
       Row(
-        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier = Modifier
+          .fillMaxWidth()
+          .statusBarsPadding()
+          .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
       ) {
         Box(
           modifier = Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(MessAccentSoft),
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MessAccent),
           contentAlignment = Alignment.Center
         ) {
-          Text(
-            text = (userName.ifBlank { userEmail }).take(1).uppercase(),
-            color = MessAccent,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp
-          )
+          Text("M", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
         }
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            text = userName,
+            text = "MessLedger",
             color = MessText,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 17.sp,
+            maxLines = 1
           )
           Text(
-            text = "$userEmail • Cloud",
+            text = monthInfo,
             color = MessTextMuted,
             fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
           )
         }
-      }
-    }
 
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-      OutlinedButton(
-        onClick = onHistoryClick,
-        modifier = Modifier
-          .weight(1f)
-          .height(40.dp),
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, MessBorder),
-        colors = ButtonDefaults.outlinedButtonColors(
-          containerColor = MessSurfaceSubtle,
-          contentColor = MessText
-        ),
-        contentPadding = PaddingValues(horizontal = 8.dp)
-      ) {
-        Text("Past Months", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        if (pastCount > 0) {
-          Spacer(modifier = Modifier.width(6.dp))
-          Box(
-            modifier = Modifier
-              .clip(CircleShape)
-              .background(MessAccentSoft)
-              .padding(horizontal = 6.dp, vertical = 1.dp)
-          ) {
-            Text(
-              text = pastCount.toString(),
-              color = MessAccent,
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Bold
-            )
+        OutlinedButton(
+          onClick = onHistoryClick,
+          shape = RoundedCornerShape(9.dp),
+          border = BorderStroke(1.dp, MessBorder),
+          contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
+          modifier = Modifier.height(34.dp)
+        ) {
+          Icon(
+            imageVector = Icons.Default.History,
+            contentDescription = "Past Months",
+            tint = MessText,
+            modifier = Modifier.size(16.dp)
+          )
+          if (pastCount > 0) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(pastCount.toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MessAccent)
           }
         }
-      }
 
-      OutlinedButton(
-        onClick = onSignOutClick,
-        modifier = Modifier
-          .weight(1f)
-          .height(40.dp),
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, MessBorder),
-        colors = ButtonDefaults.outlinedButtonColors(
-          containerColor = MessSurfaceSubtle,
-          contentColor = MessText
-        ),
-        contentPadding = PaddingValues(horizontal = 8.dp)
-      ) {
-        Text("Log Out", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        OutlinedButton(
+          onClick = onSignOutClick,
+          shape = RoundedCornerShape(9.dp),
+          border = BorderStroke(1.dp, MessDangerBorder),
+          colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MessDangerSoft,
+            contentColor = MessDanger
+          ),
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+          modifier = Modifier.height(34.dp)
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Filled.Logout,
+            contentDescription = "Log Out",
+            modifier = Modifier.size(15.dp)
+          )
+          Spacer(modifier = Modifier.width(5.dp))
+          Text("Log Out", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
       }
+      HorizontalDivider(color = MessBorder)
+    }
+  }
+}
+
+@Composable
+private fun UserAccountBanner(
+  userName: String,
+  userEmail: String,
+  onSignOutClick: () -> Unit
+) {
+  Surface(
+    shape = RoundedCornerShape(12.dp),
+    color = MessSurface,
+    border = BorderStroke(1.dp, MessBorder),
+    modifier = Modifier.fillMaxWidth()
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+      Box(
+        modifier = Modifier
+          .size(30.dp)
+          .clip(CircleShape)
+          .background(MessAccentSoft),
+        contentAlignment = Alignment.Center
+      ) {
+        Text(
+          text = (userName.ifBlank { userEmail }).take(1).uppercase(),
+          color = MessAccent,
+          fontWeight = FontWeight.Bold,
+          fontSize = 13.sp
+        )
+      }
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = userName,
+          color = MessText,
+          fontWeight = FontWeight.SemiBold,
+          fontSize = 13.sp,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
+        )
+        Text(
+          text = "$userEmail • Cloud Synced",
+          color = MessTextMuted,
+          fontSize = 11.sp,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
+        )
+      }
+      Text(
+        text = "Switch",
+        color = MessAccent,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+          .clip(RoundedCornerShape(6.dp))
+          .clickable { onSignOutClick() }
+          .padding(horizontal = 8.dp, vertical = 4.dp)
+      )
     }
   }
 }

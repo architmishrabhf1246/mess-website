@@ -52,42 +52,52 @@ class MessFirebaseRepository(
     return user
   }
 
-  suspend fun signInOrRegisterEmail(
+  suspend fun signInWithEmailOnly(email: String, password: String): FirebaseUser {
+    val cleanEmail = email.trim().lowercase()
+    val result = try {
+      auth.signInWithEmailAndPassword(cleanEmail, password).await()
+    } catch (err: Exception) {
+      val code = (err as? com.google.firebase.auth.FirebaseAuthException)?.errorCode
+      if (
+        err is FirebaseAuthInvalidUserException ||
+        code == "ERROR_USER_NOT_FOUND" ||
+        code == "ERROR_WRONG_PASSWORD" ||
+        code == "ERROR_INVALID_CREDENTIAL"
+      ) {
+        throw IllegalArgumentException(
+          "Wrong email or password. If you are new, switch to \"New User\" above."
+        )
+      }
+      throw err
+    }
+    val user = result.user ?: error("Email sign-in failed.")
+    syncUserProfile(user, provider = "password")
+    return user
+  }
+
+  suspend fun registerWithEmail(
     email: String,
     password: String,
     displayName: String
   ): FirebaseUser {
     val cleanEmail = email.trim().lowercase()
     val cleanName = displayName.trim()
-
     val result = try {
-      auth.signInWithEmailAndPassword(cleanEmail, password).await()
-    } catch (signInErr: Exception) {
-      val code = (signInErr as? com.google.firebase.auth.FirebaseAuthException)?.errorCode
-      if (
-        signInErr is FirebaseAuthInvalidUserException ||
-        code == "ERROR_USER_NOT_FOUND" ||
-        code == "ERROR_INVALID_CREDENTIAL"
-      ) {
-        try {
-          val created = auth.createUserWithEmailAndPassword(cleanEmail, password).await()
-          if (cleanName.isNotEmpty()) {
-            created.user?.updateProfile(userProfileChangeRequest { this.displayName = cleanName })
-              ?.await()
-          }
-          created
-        } catch (createErr: Exception) {
-          if (createErr is FirebaseAuthUserCollisionException) {
-            throw IllegalArgumentException("Incorrect password for this email.")
-          }
-          throw createErr
-        }
-      } else {
-        throw signInErr
+      val created = auth.createUserWithEmailAndPassword(cleanEmail, password).await()
+      if (cleanName.isNotEmpty()) {
+        created.user?.updateProfile(userProfileChangeRequest { this.displayName = cleanName })
+          ?.await()
       }
+      created
+    } catch (err: Exception) {
+      if (err is FirebaseAuthUserCollisionException) {
+        throw IllegalArgumentException(
+          "An account with this email already exists. Switch to \"Existing User\" or use Continue with Google."
+        )
+      }
+      throw err
     }
-
-    val user = result.user ?: error("Email sign-in failed.")
+    val user = result.user ?: error("Could not create account.")
     syncUserProfile(user, provider = "password", overrideName = cleanName.ifBlank { null })
     return user
   }

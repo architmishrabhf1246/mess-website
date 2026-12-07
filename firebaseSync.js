@@ -58,6 +58,44 @@ async function signInWithGoogleIdToken(idToken) {
   return res.user;
 }
 
+async function signInWithEmailOnly(email, password) {
+  assertReady();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  try {
+    const res = await signInWithEmailAndPassword(auth, cleanEmail, password);
+    await syncUserProfile(res.user, 'password');
+    return res.user;
+  } catch (err) {
+    const code = err && err.code;
+    if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') {
+      throw new Error('Wrong email or password. If you are new, switch to "New User (Sign Up)".');
+    }
+    throw err;
+  }
+}
+
+async function registerWithEmail(email, password, displayName) {
+  assertReady();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  try {
+    const res = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+    if (displayName && String(displayName).trim()) {
+      await updateProfile(res.user, { displayName: String(displayName).trim() });
+    }
+    await syncUserProfile(res.user, 'password');
+    return res.user;
+  } catch (err) {
+    const code = err && err.code;
+    if (code === 'auth/email-already-in-use') {
+      throw new Error('An account with this email already exists. Switch to "Existing User" or use Continue with Google.');
+    }
+    if (code === 'auth/weak-password') {
+      throw new Error('Password must be at least 6 characters.');
+    }
+    throw err;
+  }
+}
+
 async function signInOrRegisterEmail(email, password, displayName) {
   assertReady();
   const cleanEmail = String(email || '').trim().toLowerCase();
@@ -307,6 +345,8 @@ window.MessCloud = {
   getCurrentUser,
   observeAuth,
   signInWithGoogleIdToken,
+  signInWithEmailOnly,
+  registerWithEmail,
   signInOrRegisterEmail,
   signOut,
   subscribeUserLedger,

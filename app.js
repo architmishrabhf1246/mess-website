@@ -11,6 +11,7 @@
   let cloudUid = null;
   let cloudUnsub = null;
   let cloudAuthBound = false;
+  let authMode = 'signin'; // 'signin' | 'signup'
   let selectedDate = CE.getDateKey(new Date());
   let activeCategory = 'All';
   let searchQuery = '';
@@ -29,12 +30,19 @@
   const googleSetupPrompt = document.getElementById('googleSetupPrompt');
   const googleFallbackBtn = document.getElementById('googleFallbackBtn');
   const googleStatusHint = document.getElementById('googleStatusHint');
+  const authModeSignInBtn = document.getElementById('authModeSignInBtn');
+  const authModeSignUpBtn = document.getElementById('authModeSignUpBtn');
   const emailLoginForm = document.getElementById('emailLoginForm');
+  const loginNameField = document.getElementById('loginNameField');
   const loginEmailInput = document.getElementById('loginEmailInput');
-  const optionalLoginFields = document.getElementById('optionalLoginFields');
   const loginNameInput = document.getElementById('loginNameInput');
   const loginPasswordInput = document.getElementById('loginPasswordInput');
+  const loginConfirmField = document.getElementById('loginConfirmField');
+  const loginConfirmPasswordInput = document.getElementById('loginConfirmPasswordInput');
+  const emailSubmitBtn = document.getElementById('emailSubmitBtn');
   const loginErrorText = document.getElementById('loginErrorText');
+  const cloudConnectBanner = document.getElementById('cloudConnectBanner');
+  const connectCloudBtn = document.getElementById('connectCloudBtn');
   const savedAccountsSection = document.getElementById('savedAccountsSection');
   const savedAccountsList = document.getElementById('savedAccountsList');
 
@@ -252,11 +260,27 @@
     const now = new Date();
     const activeMonthKey = CE.getMonthKey(now);
 
-    if (
-      remote.monthsMap.size === 0 &&
-      remote.foodItems.length === 0 &&
-      remote.logs.length === 0
-    ) {
+    const pendingKey = `mess_pending_cloud_upload:${currentAccount.email}`;
+    const pendingRaw = sessionStorage.getItem(pendingKey);
+    if (pendingRaw) {
+      sessionStorage.removeItem(pendingKey);
+      try {
+        const pendingState = CE.normalizeState(JSON.parse(pendingRaw), now);
+        window.MessCloud.migrateLocalStateToCloud(cloudUid, pendingState).catch((err) => {
+          console.error('Pending cloud upload failed:', err);
+        });
+        return;
+      } catch {
+        // Fall through to normal sync
+      }
+    }
+
+    const remoteHasData =
+      remote.foodItems.length > 0 ||
+      remote.logs.length > 0 ||
+      Array.from(remote.monthsMap.values()).some((m) => Number(m.monthlyQuota) > 0);
+
+    if (!remoteHasData) {
       const migratedFlag = `mess_cloud_migrated:${cloudUid}`;
       const hasLocalData =
         state &&
@@ -579,11 +603,10 @@
 
       btn.addEventListener('click', async () => {
         if (acc.passwordHash) {
+          setAuthMode('signin');
           loginEmailInput.value = acc.email;
-          loginNameInput.value = acc.name;
-          optionalLoginFields.open = true;
           loginPasswordInput.focus();
-          showLoginError('Enter your passcode above to unlock this account.');
+          showLoginError('Enter your password above to sign in to this account.');
           return;
         }
         const refreshed = AE.upsertAccount(loadAccounts(), acc, new Date());
@@ -678,6 +701,7 @@
       sessionStorage.getItem(`mess_just_rolled_over:${currentAccount.email}`) === state.activeMonth;
     rolloverBanner.hidden = !(rolledOverFlag && !state.quotaSetForMonth);
 
+    cloudConnectBanner.hidden = Boolean(cloudUid);
     legacyMigrateBanner.hidden = !hasLegacyDataAvailable(currentAccount.email);
 
     // Card 1: Balance & Quota
@@ -1159,6 +1183,37 @@
 
   // --- Event Listeners: Auth ---
 
+  function setAuthMode(mode) {
+    authMode = mode === 'signup' ? 'signup' : 'signin';
+    const isSignup = authMode === 'signup';
+    authModeSignInBtn.classList.toggle('active', !isSignup);
+    authModeSignInBtn.setAttribute('aria-selected', String(!isSignup));
+    authModeSignUpBtn.classList.toggle('active', isSignup);
+    authModeSignUpBtn.setAttribute('aria-selected', String(isSignup));
+
+    loginNameField.hidden = !isSignup;
+    loginConfirmField.hidden = !isSignup;
+    loginPasswordInput.placeholder = isSignup
+      ? 'Create password (6+ chars)'
+      : 'Enter password (6+ chars)';
+    loginPasswordInput.autocomplete = isSignup ? 'new-password' : 'current-password';
+    emailSubmitBtn.textContent = isSignup ? 'Create Account' : 'Sign In with Email';
+    loginErrorText.hidden = true;
+  }
+
+  authModeSignInBtn.addEventListener('click', () => setAuthMode('signin'));
+  authModeSignUpBtn.addEventListener('click', () => setAuthMode('signup'));
+
+  connectCloudBtn.addEventListener('click', async () => {
+    if (!currentAccount || !state) return;
+    const emailToSync = currentAccount.email;
+    sessionStorage.setItem(`mess_pending_cloud_upload:${emailToSync}`, JSON.stringify(state));
+    await signOutToLogin();
+    setAuthMode('signin');
+    loginEmailInput.value = emailToSync;
+    showToast('Sign in with Google or Password (6+ chars) to upload & sync your data!');
+  });
+
   emailLoginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     loginErrorText.hidden = true;
@@ -1166,13 +1221,38 @@
       const email = loginEmailInput.value;
       const name = loginNameInput.value;
       const password = loginPasswordInput.value;
+      const confirmPwd = loginConfirmPasswordInput.value;
       const accounts = loadAccounts();
 
       let uid = null;
-      const mc = await waitForMessCloud(1500);
-      if (mc && mc.isConfigured() && password && password.length >= 6) {
-        const fbUser = await mc.signInOrRegisterEmail(email, password, name);
+      const mc = await waitForMessCloud(2000);
+
+      if (authMode === 'signup') {
+        if (password.length < 6) {
+          showLoginError('Password must be at least 6 characters.');
+          return;
+        }
+        if (password !== confirmPwd) {
+          showLoginError('Passwords do not match.');
+          return;
+        }
+        if (!mc || !mc.isConfigured()) {
+          showLoginError('Cloud service unavailable right now. Check your internet connection.');
+          return;
+        }
+        const fbUser = await mc.registerWithEmail(email, password, name);
         uid = fbUser ? fbUser.uid : null;
+      } else if (mc && mc.isConfigured()) {
+        if (password.length >= 6) {
+          const fbUser = await mc.signInWithEmailOnly(email, password);
+          uid = fbUser ? fbUser.uid : null;
+        } else {
+          const localMatch = accounts.find((a) => a.email === AE.normalizeEmail(email));
+          if (!localMatch || localMatch.passwordHash) {
+            showLoginError('Enter your password (6+ characters), or switch to "New User (Sign Up)".');
+            return;
+          }
+        }
       }
 
       const res = await AE.signInWithEmail(
@@ -1182,6 +1262,7 @@
       );
       saveAccounts(res.accounts);
       emailLoginForm.reset();
+      setAuthMode('signin');
       enterAccount(res.account, uid);
     } catch (err) {
       showLoginError(err.message || 'Could not sign in.');
