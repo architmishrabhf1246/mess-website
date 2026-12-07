@@ -21,14 +21,11 @@
   let logScope = 'date'; // 'date' | 'month'
   let quotaFormOpen = true;
   let toastTimer = null;
-  let googleInitializedForClientId = '';
 
   // Login DOM
   const loginView = document.getElementById('loginView');
   const appView = document.getElementById('appView');
-  const googleBtnContainer = document.getElementById('googleBtnContainer');
-  const googleSetupPrompt = document.getElementById('googleSetupPrompt');
-  const googleFallbackBtn = document.getElementById('googleFallbackBtn');
+  const googleSignInBtn = document.getElementById('googleSignInBtn');
   const googleStatusHint = document.getElementById('googleStatusHint');
   const authModeSignInBtn = document.getElementById('authModeSignInBtn');
   const authModeSignUpBtn = document.getElementById('authModeSignUpBtn');
@@ -45,15 +42,6 @@
   const connectCloudBtn = document.getElementById('connectCloudBtn');
   const savedAccountsSection = document.getElementById('savedAccountsSection');
   const savedAccountsList = document.getElementById('savedAccountsList');
-
-  // Google Setup Dialog DOM
-  const googleSetupDialog = document.getElementById('googleSetupDialog');
-  const googleSetupForm = document.getElementById('googleSetupForm');
-  const closeGoogleSetupBtn = document.getElementById('closeGoogleSetupBtn');
-  const currentOriginCode = document.getElementById('currentOriginCode');
-  const copyOriginBtn = document.getElementById('copyOriginBtn');
-  const googleClientIdInput = document.getElementById('googleClientIdInput');
-  const clearGoogleClientIdBtn = document.getElementById('clearGoogleClientIdBtn');
 
   // User Topbar & Legacy Banner DOM
   const userAvatarImg = document.getElementById('userAvatarImg');
@@ -186,16 +174,6 @@
 
   function clearSession() {
     localStorage.removeItem(AE.SESSION_KEY);
-  }
-
-  function getGoogleClientId() {
-    const override = (localStorage.getItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY) || '').trim();
-    if (override) return override;
-    const configured =
-      window.MESS_CONFIG && typeof window.MESS_CONFIG.GOOGLE_CLIENT_ID === 'string'
-        ? window.MESS_CONFIG.GOOGLE_CLIENT_ID.trim()
-        : '';
-    return configured;
   }
 
   function loadUserState(email) {
@@ -428,13 +406,6 @@
         // Ignore Firebase sign-out errors
       }
     }
-    if (window.google && window.google.accounts && window.google.accounts.id) {
-      try {
-        window.google.accounts.id.disableAutoSelect();
-      } catch {
-        // Ignore GIS errors
-      }
-    }
     appView.hidden = true;
     loginView.hidden = false;
     loginPasswordInput.value = '';
@@ -476,81 +447,24 @@
     });
   }
 
-  async function handleGoogleCredentialResponse(response) {
-    if (!response || !response.credential) {
-      showLoginError('Google sign-in did not return a credential.');
-      return;
-    }
-    try {
-      const accounts = loadAccounts();
-      const res = AE.signInWithGoogleJwt(accounts, response.credential, new Date());
-      saveAccounts(res.accounts);
-
-      let uid = null;
-      const mc = await waitForMessCloud();
-      if (mc && mc.isConfigured()) {
-        try {
-          const fbUser = await mc.signInWithGoogleIdToken(response.credential);
-          uid = fbUser ? fbUser.uid : null;
-        } catch (fbErr) {
-          console.error('Firebase Google auth failed:', fbErr);
-        }
-      }
-
-      enterAccount(res.account, uid);
-    } catch (err) {
-      showLoginError(err.message || 'Google sign-in failed.');
-    }
-  }
-
-  function initGoogleSignIn() {
-    const clientId = getGoogleClientId();
-    const hasGis = Boolean(window.google && window.google.accounts && window.google.accounts.id);
-
-    if (!clientId) {
-      googleBtnContainer.hidden = true;
-      googleSetupPrompt.hidden = false;
-      googleStatusHint.textContent =
-        'Uses signed-in Google accounts in your browser (click to connect Client ID).';
-      return false;
-    }
-
-    if (!hasGis) {
-      googleBtnContainer.hidden = true;
-      googleSetupPrompt.hidden = false;
-      googleStatusHint.textContent =
-        'Loading Google Sign-In... If offline, use email sign-in below.';
-      return false;
-    }
-
-    if (googleInitializedForClientId !== clientId) {
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: handleGoogleCredentialResponse,
-        auto_select: false,
-        cancel_on_tap_outside: true,
-        error_callback: () => {
-          showLoginError('Google Sign-In failed. Check that this origin is authorized in Google Cloud Console.');
-        }
-      });
-      const btnWidth = Math.min(
-        380,
-        Math.max(240, (googleBtnContainer.parentElement && googleBtnContainer.parentElement.clientWidth) || 360)
-      );
-      googleBtnContainer.innerHTML = '';
-      window.google.accounts.id.renderButton(googleBtnContainer, {
-        theme: 'outline',
-        size: 'large',
-        shape: 'rectangular',
-        text: 'continue_with',
-        width: btnWidth
-      });
-      googleInitializedForClientId = clientId;
-    }
-
-    googleBtnContainer.hidden = false;
-    googleSetupPrompt.hidden = true;
-    return true;
+  function enterFirebaseUser(fbUser) {
+    if (!fbUser || !fbUser.email) return;
+    const fbEmail = AE.normalizeEmail(fbUser.email);
+    const accounts = loadAccounts();
+    const upserted = AE.upsertAccount(
+      accounts,
+      {
+        email: fbEmail,
+        name: fbUser.displayName || AE.deriveNameFromEmail(fbEmail),
+        picture: fbUser.photoURL || '',
+        provider: fbUser.providerData.some((p) => p.providerId === 'google.com')
+          ? 'google'
+          : 'email'
+      },
+      new Date()
+    );
+    saveAccounts(upserted.accounts);
+    enterAccount(upserted.account, fbUser.uid);
   }
 
   function showLoginError(msg) {
@@ -559,7 +473,6 @@
   }
 
   function renderLoginView() {
-    initGoogleSignIn();
     const accounts = loadAccounts();
     savedAccountsList.innerHTML = '';
 
@@ -1269,62 +1182,24 @@
     }
   });
 
-  googleFallbackBtn.addEventListener('click', () => {
-    const clientId = getGoogleClientId();
-    if (clientId) {
-      if (!initGoogleSignIn()) {
-        showLoginError(
-          'Google Sign-In could not load (check internet or ad/tracker blocker), or use email sign-in below.'
-        );
-      }
-      return;
-    }
-    currentOriginCode.textContent =
-      window.location.origin && window.location.origin !== 'null'
-        ? window.location.origin
-        : 'http://127.0.0.1:4173';
-    googleClientIdInput.value = '';
-    googleSetupDialog.showModal();
-  });
-
-  closeGoogleSetupBtn.addEventListener('click', () => googleSetupDialog.close());
-
-  copyOriginBtn.addEventListener('click', async () => {
-    const originText = currentOriginCode.textContent || '';
-    if (!originText) return;
+  googleSignInBtn.addEventListener('click', async () => {
+    loginErrorText.hidden = true;
+    googleSignInBtn.disabled = true;
     try {
-      await navigator.clipboard.writeText(originText);
-      showToast('Origin copied to clipboard');
-    } catch {
-      showToast(`Origin: ${originText}`);
+      const mc = await waitForMessCloud(2500);
+      if (!mc || !mc.isConfigured()) {
+        showLoginError('Cloud sign-in is unavailable right now. Check your connection or use Email below.');
+        return;
+      }
+      const fbUser = await mc.signInWithGooglePopup();
+      if (fbUser) {
+        enterFirebaseUser(fbUser);
+      }
+    } catch (err) {
+      showLoginError(err.message || 'Google sign-in failed.');
+    } finally {
+      googleSignInBtn.disabled = false;
     }
-  });
-
-  clearGoogleClientIdBtn.addEventListener('click', () => {
-    localStorage.removeItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY);
-    googleClientIdInput.value = '';
-    googleInitializedForClientId = '';
-    googleSetupDialog.close();
-    initGoogleSignIn();
-    showToast('Cleared saved Google Client ID');
-  });
-
-  googleSetupForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const clientId = googleClientIdInput.value.trim();
-    if (clientId && !clientId.endsWith('.apps.googleusercontent.com')) {
-      showToast('Client ID usually ends with .apps.googleusercontent.com');
-      return;
-    }
-    if (clientId) {
-      localStorage.setItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY, clientId);
-    } else {
-      localStorage.removeItem(AE.GOOGLE_CLIENT_ID_OVERRIDE_KEY);
-    }
-    googleInitializedForClientId = '';
-    googleSetupDialog.close();
-    const ready = initGoogleSignIn();
-    showToast(ready ? 'Google Sign-In enabled!' : 'Saved Client ID — waiting for Google SDK');
   });
 
   logoutBtn.addEventListener('click', signOutToLogin);
@@ -1568,26 +1443,16 @@
   });
   setInterval(() => checkMonthRollover(true), 60000);
 
-  // Wait for Google GIS script if configured
-  window.onGoogleLibraryLoad = () => {
-    if (!loginView.hidden) initGoogleSignIn();
-  };
-  let gisTries = 0;
-  const gisPoller = setInterval(() => {
-    gisTries += 1;
-    if (!loginView.hidden && initGoogleSignIn()) {
-      clearInterval(gisPoller);
-    } else if (gisTries >= 50) {
-      clearInterval(gisPoller);
-    }
-  }, 200);
-  window.addEventListener('load', () => {
-    if (!loginView.hidden) initGoogleSignIn();
-  });
-
   function bindCloudAuth() {
     if (cloudAuthBound || !window.MessCloud || !window.MessCloud.isConfigured()) return;
     cloudAuthBound = true;
+    window.MessCloud.checkGoogleRedirectResult()
+      .then((fbUser) => {
+        if (fbUser && !currentAccount) enterFirebaseUser(fbUser);
+      })
+      .catch((err) => {
+        console.error('Redirect sign-in check failed:', err);
+      });
     window.MessCloud.observeAuth((fbUser) => {
       if (!fbUser || !fbUser.email) return;
       const fbEmail = AE.normalizeEmail(fbUser.email);
@@ -1596,21 +1461,7 @@
         return;
       }
       if (!currentAccount) {
-        const accounts = loadAccounts();
-        const upserted = AE.upsertAccount(
-          accounts,
-          {
-            email: fbEmail,
-            name: fbUser.displayName || AE.deriveNameFromEmail(fbEmail),
-            picture: fbUser.photoURL || '',
-            provider: fbUser.providerData.some((p) => p.providerId === 'google.com')
-              ? 'google'
-              : 'email'
-          },
-          new Date()
-        );
-        saveAccounts(upserted.accounts);
-        enterAccount(upserted.account, fbUser.uid);
+        enterFirebaseUser(fbUser);
       }
     });
   }

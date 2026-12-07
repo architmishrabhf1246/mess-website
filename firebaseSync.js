@@ -3,6 +3,9 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithCredential,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
@@ -48,6 +51,42 @@ async function syncUserProfile(user, provider) {
     provider,
     updatedAt: new Date().toISOString()
   });
+}
+
+async function signInWithGooglePopup() {
+  assertReady();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    const res = await signInWithPopup(auth, provider);
+    await syncUserProfile(res.user, 'google');
+    return res.user;
+  } catch (err) {
+    const code = err && err.code;
+    if (code === 'auth/popup-blocked') {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    if (code === 'auth/unauthorized-domain') {
+      throw new Error(
+        `Domain "${window.location.hostname}" is not in Firebase Authorized Domains. Add it in Firebase Console → Authentication → Settings → Authorized domains.`
+      );
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return null;
+    }
+    throw err;
+  }
+}
+
+async function checkGoogleRedirectResult() {
+  if (!auth) return null;
+  const res = await getRedirectResult(auth);
+  if (res && res.user) {
+    await syncUserProfile(res.user, 'google');
+    return res.user;
+  }
+  return null;
 }
 
 async function signInWithGoogleIdToken(idToken) {
@@ -344,6 +383,8 @@ window.MessCloud = {
   isConfigured: () => Boolean(app && auth && db),
   getCurrentUser,
   observeAuth,
+  signInWithGooglePopup,
+  checkGoogleRedirectResult,
   signInWithGoogleIdToken,
   signInWithEmailOnly,
   registerWithEmail,

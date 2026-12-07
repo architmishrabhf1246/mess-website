@@ -12,13 +12,12 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=13" />
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script defer src="config.js?v=13"></script>
-    <script defer src="authEngine.js?v=13"></script>
-    <script defer src="creditEngine.js?v=13"></script>
-    <script type="module" src="firebaseSync.js?v=13"></script>
-    <script defer src="app.js?v=13"></script>
+    <link rel="stylesheet" href="styles.css?v=14" />
+    <script defer src="config.js?v=14"></script>
+    <script defer src="authEngine.js?v=14"></script>
+    <script defer src="creditEngine.js?v=14"></script>
+    <script type="module" src="firebaseSync.js?v=14"></script>
+    <script defer src="app.js?v=14"></script>
   </head>
   <body>
     <!-- Login View -->
@@ -34,31 +33,28 @@
 
         <!-- Google Sign-In -->
         <div class="google-auth-block">
-          <div id="googleBtnContainer" class="google-btn-slot" hidden></div>
-          <div id="googleSetupPrompt" class="google-fallback">
-            <button type="button" class="btn btn-google btn-full" id="googleFallbackBtn">
-              <svg class="google-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#EA4335" d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.19 14.97 0 12 0 7.31 0 3.26 2.69 1.29 6.61l3.66 2.84C5.82 6.86 8.66 5 12 5z"/>
-                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.16-2 3.71-4.94 3.71-8.7z"/>
-                <path fill="#FBBC05" d="M4.95 14.55A7.01 7.01 0 0 1 4.58 12c0-.89.16-1.75.37-2.55L1.29 6.61A11.96 11.96 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l3.66-2.84z"/>
-                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.34 0-6.18-1.86-7.05-4.45l-3.66 2.84C3.26 21.31 7.31 24 12 24z"/>
-              </svg>
-              Continue with Google
-            </button>
-            <p class="form-hint center-hint" id="googleStatusHint">
-              Sign in with a Google account on this browser.
-            </p>
-          </div>
+          <button type="button" class="btn btn-google btn-full" id="googleSignInBtn">
+            <svg class="google-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#EA4335" d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.19 14.97 0 12 0 7.31 0 3.26 2.69 1.29 6.61l3.66 2.84C5.82 6.86 8.66 5 12 5z"/>
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.16-2 3.71-4.94 3.71-8.7z"/>
+              <path fill="#FBBC05" d="M4.95 14.55A7.01 7.01 0 0 1 4.58 12c0-.89.16-1.75.37-2.55L1.29 6.61A11.96 11.96 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l3.66-2.84z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.34 0-6.18-1.86-7.05-4.45l-3.66 2.84C3.26 21.31 7.31 24 12 24z"/>
+            </svg>
+            Continue with Google
+          </button>
+          <p class="form-hint center-hint" id="googleStatusHint">
+            Uses your signed-in Google account and syncs across web &amp; Android.
+          </p>
         </div>
 
         <div class="auth-divider"><span>or use email &amp; password</span></div>
 
         <div class="segmented auth-mode-tabs" role="tablist" aria-label="Authentication mode">
           <button type="button" class="seg-btn active" id="authModeSignInBtn" role="tab" aria-selected="true">
-            Existing User
+            Sign In
           </button>
           <button type="button" class="seg-btn" id="authModeSignUpBtn" role="tab" aria-selected="false">
-            New User (Sign Up)
+            New User
           </button>
         </div>
 
@@ -423,50 +419,6 @@
         </div>
       </main>
     </div>
-
-    <!-- Google Sign-In Setup Dialog -->
-    <dialog id="googleSetupDialog" class="modal">
-      <form method="dialog" class="modal-card modal-wide" id="googleSetupForm">
-        <div class="modal-head">
-          <h3>Connect Sign in with Google</h3>
-          <button type="button" class="btn btn-icon" id="closeGoogleSetupBtn" aria-label="Close">×</button>
-        </div>
-        <p class="panel-sub">
-          To let users sign in with their browser's Google accounts, create a free OAuth 2.0 Web
-          Client ID in Google Cloud Console and paste it below (or into <code>config.js</code>).
-        </p>
-        <div class="setup-steps">
-          <div>
-            1. Open
-            <a
-              href="https://console.cloud.google.com/apis/credentials"
-              target="_blank"
-              rel="noopener noreferrer"
-            >Google Cloud Console → Credentials</a>
-          </div>
-          <div>2. Create <strong>OAuth client ID</strong> (Application type: <strong>Web application</strong>)</div>
-          <div class="origin-copy-row">
-            <span>
-              3. Add Authorized JavaScript origin:
-              <code id="currentOriginCode">—</code>
-            </span>
-            <button type="button" class="btn btn-small btn-ghost" id="copyOriginBtn">Copy</button>
-          </div>
-        </div>
-        <div class="field">
-          <label for="googleClientIdInput">Google OAuth Client ID</label>
-          <input
-            type="text"
-            id="googleClientIdInput"
-            placeholder="1234567890-abcdef.apps.googleusercontent.com"
-          />
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" id="clearGoogleClientIdBtn">Clear</button>
-          <button type="submit" class="btn btn-primary">Save &amp; Enable Google Sign-In</button>
-        </div>
-      </form>
-    </dialog>
 
     <!-- Edit Item Dialog -->
     <dialog id="editItemDialog" class="modal">
