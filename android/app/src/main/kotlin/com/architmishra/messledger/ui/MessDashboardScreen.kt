@@ -374,15 +374,7 @@ private fun PinnedTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
       ) {
-        Box(
-          modifier = Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(MessAccent),
-          contentAlignment = Alignment.Center
-        ) {
-          Text("M", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-        }
+        MessBrandLogo(size = 38.dp, cornerRadius = 10.dp)
         Column(modifier = Modifier.weight(1f)) {
           Text(
             text = "MessLedger",

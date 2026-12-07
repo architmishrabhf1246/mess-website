@@ -113,20 +113,7 @@ fun LoginScreen(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-          Box(
-            modifier = Modifier
-              .size(46.dp)
-              .clip(RoundedCornerShape(12.dp))
-              .background(MessAccent),
-            contentAlignment = Alignment.Center
-          ) {
-            Text(
-              text = "M",
-              color = Color.White,
-              fontSize = 22.sp,
-              fontWeight = FontWeight.ExtraBold
-            )
-          }
+          MessBrandLogo(size = 48.dp, cornerRadius = 13.dp)
           Column {
             Text(
               text = "MessLedger",

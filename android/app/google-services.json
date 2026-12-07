@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "664449661059-f59khjmsqc60od4sbikv4buks75hb08h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.architmishra.messledger",
+            "certificate_hash": "a3d3f4c0704c808067a0cddef428ecf1d061a0cc"
+          }
+        },
+        {
           "client_id": "664449661059-ph3ej1vaqpev2p49if7ru5mttmh0k0g3.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

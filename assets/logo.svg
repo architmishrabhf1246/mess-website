@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="MessLedger logo">
+  <defs>
+    <linearGradient id="mlBg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#138D82" />
+      <stop offset="55%" stop-color="#0F766E" />
+      <stop offset="100%" stop-color="#094D47" />
+    </linearGradient>
+    <linearGradient id="mlShine" x1="256" y1="0" x2="256" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Badge -->
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#mlBg)" />
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#mlShine)" />
+
+  <!-- Subtle inner border -->
+  <rect x="14" y="14" width="484" height="484" rx="104" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="4" />
+
+  <!-- Golden Credit Crown Dot -->
+  <circle cx="256" cy="112" r="22" fill="#FBBF24" />
+  <circle cx="256" cy="112" r="10" fill="#FEF3C7" />
+
+  <!-- Cloche / Meal Dome Arc -->
+  <path
+    d="M128 214 C128 152 184 128 256 128 C328 128 384 152 384 214"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="26"
+    stroke-linecap="round"
+  />
+
+  <!-- Crisp Geometric "M" Ledger Monogram -->
+  <path
+    d="M164 342 L164 236 L256 312 L348 236 L348 342"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="32"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Ledger / Serving Tray Base -->
+  <rect x="120" y="376" width="272" height="24" rx="12" fill="#A7F3D0" fill-opacity="0.95" />
+</svg>

@@ -4,3 +4,8 @@ Thumbs.db
 .firebase/
 .idea/
 *-debug.log
+*.jks
+*.keystore
+keystore.properties
+android/keystore/
+dist/
