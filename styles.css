@@ -257,10 +257,32 @@ h3,
   color: var(--text-muted);
 }
 
+.topbar .theme-toggle-btn,
+.topbar-actions .btn {
+  height: 36px;
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Banner */
@@ -361,7 +383,7 @@ h3,
   height: 100%;
   background: var(--accent);
   border-radius: 999px;
-  transition: width 0.2s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 0.2s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .progress-fill.warn {
@@ -591,12 +613,14 @@ h3,
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   color: var(--text-muted);
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
   font-size: 0.79rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s cubic-bezier(0.2, 0, 0, 1),
+    border-color 0.15s cubic-bezier(0.2, 0, 0, 1),
+    color 0.15s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .cat-pill:hover {
@@ -665,18 +689,17 @@ h3,
 }
 
 .pager-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
   border: 0;
   padding: 0;
   background: var(--border-strong);
   cursor: pointer;
-  transition: width 0.15s ease, background-color 0.15s ease;
+  transition: background-color 0.15s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .pager-dot.active {
-  width: 18px;
   background: var(--accent);
 }
 
@@ -1286,13 +1309,20 @@ select:focus {
     min-width: 0;
   }
 
+  .topbar-actions .theme-toggle-btn,
   .topbar-actions .btn {
+    height: 40px;
     min-height: 40px;
     padding: 8px 6px;
     font-size: 0.8rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .topbar-actions .theme-toggle-btn {
+    width: 40px;
+    padding: 0;
   }
 
   .card {

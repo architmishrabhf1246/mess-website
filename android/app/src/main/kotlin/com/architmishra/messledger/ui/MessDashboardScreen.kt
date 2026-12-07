@@ -413,10 +413,10 @@ private fun PinnedTopBar(
 
         OutlinedButton(
           onClick = onToggleTheme,
-          shape = RoundedCornerShape(9.dp),
+          shape = RoundedCornerShape(10.dp),
           border = BorderStroke(1.dp, c.border),
           contentPadding = PaddingValues(0.dp),
-          modifier = Modifier.size(34.dp)
+          modifier = Modifier.size(36.dp)
         ) {
           Icon(
             imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
@@ -428,10 +428,10 @@ private fun PinnedTopBar(
 
         OutlinedButton(
           onClick = onHistoryClick,
-          shape = RoundedCornerShape(9.dp),
+          shape = RoundedCornerShape(10.dp),
           border = BorderStroke(1.dp, c.border),
-          contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
-          modifier = Modifier.height(34.dp)
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+          modifier = Modifier.height(36.dp)
         ) {
           Icon(
             imageVector = Icons.Default.History,
@@ -452,14 +452,14 @@ private fun PinnedTopBar(
 
         OutlinedButton(
           onClick = onSignOutClick,
-          shape = RoundedCornerShape(9.dp),
+          shape = RoundedCornerShape(10.dp),
           border = BorderStroke(1.dp, c.dangerBorder),
           colors = ButtonDefaults.outlinedButtonColors(
             containerColor = c.dangerSoft,
             contentColor = c.danger
           ),
           contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-          modifier = Modifier.height(34.dp)
+          modifier = Modifier.height(36.dp)
         ) {
           Icon(
             imageVector = Icons.AutoMirrored.Filled.Logout,
@@ -711,7 +711,7 @@ private fun RemainingCreditsCard(
               containerColor = c.accentDark,
               contentColor = Color.White
             ),
-            modifier = Modifier.height(52.dp)
+            modifier = Modifier.height(56.dp)
           ) {
             Text("Save", fontWeight = FontWeight.Medium)
           }

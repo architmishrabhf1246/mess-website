@@ -45,7 +45,7 @@
           </div>
           <div class="login-brand-copy">
             <h1 id="loginTitle">MessLedger</h1>
-            <p class="subtitle">Track your monthly meal credits, food rates, and daily budget.</p>
+            <p class="subtitle">Track monthly meal credits, food rates, and daily budget</p>
           </div>
           <button
             type="button"
@@ -76,25 +76,25 @@
             Continue with Google
           </button>
           <p class="form-hint center-hint" id="googleStatusHint">
-            Uses your signed-in Google account and syncs across web &amp; Android.
+            Uses your Google account and syncs across web and Android
           </p>
         </div>
 
-        <div class="auth-divider"><span>or use email &amp; password</span></div>
+        <div class="auth-divider"><span>Or use email and password</span></div>
 
         <div class="segmented auth-mode-tabs" role="tablist" aria-label="Authentication mode">
           <button type="button" class="seg-btn active" id="authModeSignInBtn" role="tab" aria-selected="true">
-            Sign In
+            Sign in
           </button>
           <button type="button" class="seg-btn" id="authModeSignUpBtn" role="tab" aria-selected="false">
-            New User
+            New user
           </button>
         </div>
 
         <!-- Email Sign-In / Sign-Up Form -->
         <form id="emailLoginForm" class="login-form">
           <div class="field" id="loginNameField" hidden>
-            <label for="loginNameInput">Full Name</label>
+            <label for="loginNameInput">Full name</label>
             <input
               type="text"
               id="loginNameInput"
@@ -106,7 +106,7 @@
           </div>
 
           <div class="field">
-            <label for="loginEmailInput">Email Address</label>
+            <label for="loginEmailInput">Email address</label>
             <input
               type="email"
               id="loginEmailInput"
@@ -123,13 +123,13 @@
               type="password"
               id="loginPasswordInput"
               class="input-control"
-              placeholder="Enter password (6+ chars)"
+              placeholder="Password (6+ chars)"
               autocomplete="current-password"
             />
           </div>
 
           <div class="field" id="loginConfirmField" hidden>
-            <label for="loginConfirmPasswordInput">Confirm Password</label>
+            <label for="loginConfirmPasswordInput">Confirm password</label>
             <input
               type="password"
               id="loginConfirmPasswordInput"
@@ -142,7 +142,7 @@
           <p class="form-error" id="loginErrorText" hidden></p>
 
           <button type="submit" class="btn btn-primary btn-lg btn-full" id="emailSubmitBtn">
-            Sign In with Email
+            Sign in with email
           </button>
         </form>
 
@@ -201,11 +201,11 @@
             </svg>
           </button>
           <button type="button" class="btn btn-ghost" id="historyBtn">
-            Past Months
+            Past months
             <span class="pill-count" id="historyCountBadge" hidden>0</span>
           </button>
           <button type="button" class="btn btn-ghost" id="backupBtn">Backup</button>
-          <button type="button" class="btn btn-logout" id="logoutBtn">Log Out</button>
+          <button type="button" class="btn btn-logout" id="logoutBtn">Log out</button>
         </div>
       </header>
 
@@ -242,8 +242,8 @@
         <!-- Card 1: Remaining Credits & Quota -->
         <article class="card metric-card metric-primary" id="balanceCard">
           <div class="card-head">
-            <span class="eyebrow">Remaining Credits</span>
-            <button type="button" class="btn-link" id="editQuotaToggleBtn">Set Quota</button>
+            <span class="eyebrow">Remaining credits</span>
+            <button type="button" class="btn-link" id="editQuotaToggleBtn">Set quota</button>
           </div>
 
           <div class="metric-value-row">
@@ -257,7 +257,7 @@
 
           <div class="metric-meta" id="quotaMetaRow">
             <span>Quota: <strong id="quotaDisplayValue">0</strong></span>
-            <span>Used: <strong id="spentPercentValue">0%</strong></span>
+            <span>Used: <strong id="spentPercentValue">—</strong></span>
           </div>
 
           <form class="quota-form" id="quotaForm">
@@ -274,7 +274,7 @@
               <button type="submit" class="btn btn-primary">Save</button>
             </div>
             <p class="form-hint" id="quotaHint">
-              Resets to 0 on the 1st of every month.
+              Resets to 0 on the 1st of every month
             </p>
           </form>
         </article>
@@ -282,7 +282,7 @@
         <!-- Card 2: Daily Allowance -->
         <article class="card metric-card">
           <div class="card-head">
-            <span class="eyebrow">Daily Allowance</span>
+            <span class="eyebrow">Daily allowance</span>
             <span class="badge badge-teal" id="daysLeftBadge">0 days left</span>
           </div>
 
@@ -312,7 +312,7 @@
         <!-- Card 3: Month Summary -->
         <article class="card metric-card">
           <div class="card-head">
-            <span class="eyebrow">This Month</span>
+            <span class="eyebrow">This month</span>
             <span class="badge badge-neutral" id="activeMonthBadge">—</span>
           </div>
 
@@ -323,15 +323,15 @@
 
           <div class="summary-stats">
             <div class="summary-stat">
-              <span class="stat-label">Meals Checked</span>
+              <span class="stat-label">Meals checked</span>
               <strong class="stat-num" id="mealCountValue">0</strong>
             </div>
             <div class="summary-stat">
-              <span class="stat-label">Saved Items</span>
+              <span class="stat-label">Saved items</span>
               <strong class="stat-num" id="savedItemsCountValue">0</strong>
             </div>
             <div class="summary-stat">
-              <span class="stat-label">Avg / Day Left After Today</span>
+              <span class="stat-label">After today / day</span>
               <strong class="stat-num" id="afterTodayValue">0</strong>
             </div>
           </div>
@@ -344,8 +344,8 @@
           <div class="panel-header">
             <div class="checklist-title-row">
               <div>
-                <h2 id="checklistHeading">Meal Checklist</h2>
-                <p class="panel-sub">Check a meal box to deduct its rate from your credits.</p>
+                <h2 id="checklistHeading">Meal checklist</h2>
+                <p class="panel-sub">Check a meal or adjust servings</p>
               </div>
               <button type="button" class="btn btn-small btn-primary mobile-add-btn" id="jumpToAddBtn">
                 + Add
@@ -395,18 +395,18 @@
           <section class="card panel-add-item" aria-labelledby="addItemHeading">
             <div class="panel-header compact">
               <div>
-                <h2 id="addItemHeading">Add Food Item</h2>
-                <p class="panel-sub">Saved items &amp; rates stay permanently across every month.</p>
+                <h2 id="addItemHeading">Add food item</h2>
+                <p class="panel-sub">Saved items stay across every month</p>
               </div>
             </div>
 
             <form id="addItemForm" class="add-item-form">
               <div class="field">
-                <label for="itemNameInput">Food / Meal Name</label>
+                <label for="itemNameInput">Meal name</label>
                 <input
                   type="text"
                   id="itemNameInput"
-                  placeholder="e.g. Lunch Thali, Masala Dosa, Chai"
+                  placeholder="e.g. Lunch Thali, Dosa, Chai"
                   maxlength="60"
                   required
                 />
@@ -414,7 +414,7 @@
 
               <div class="field-row">
                 <div class="field">
-                  <label for="itemRateInput">Rate (Credits)</label>
+                  <label for="itemRateInput">Rate (credits)</label>
                   <input
                     type="number"
                     id="itemRateInput"
@@ -456,14 +456,14 @@
                 </label>
               </div>
 
-              <button type="submit" class="btn btn-primary btn-full">Add Food Item</button>
+              <button type="submit" class="btn btn-primary btn-full">Add food item</button>
             </form>
           </section>
 
           <section class="card panel-log" aria-labelledby="logHeading">
             <div class="panel-header compact">
               <div>
-                <h2 id="logHeading">Meal Log</h2>
+                <h2 id="logHeading">Meal log</h2>
                 <p class="panel-sub" id="logSubtitle">Meals deducted for selected date</p>
               </div>
               <div class="segmented" role="group" aria-label="Log scope">
