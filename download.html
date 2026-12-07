@@ -7,24 +7,37 @@
     <title>Download MessLedger APK — Monthly Meal Credit Tracker for Android</title>
     <meta
       name="description"
-      content="Download the official MessLedger Android APK. Track monthly mess credits, carry forward food rates on the 1st, and stay synced live with your MessLedger website account."
+      content="Download the signed MessLedger Android APK (v1.1.0). Includes dark mode, 1st-of-month auto reset, and live cloud sync with your MessLedger web account."
     />
-    <meta property="og:title" content="MessLedger for Android — Download APK (v1.0.0)" />
+    <meta property="og:title" content="MessLedger for Android — Download APK (v1.1.0)" />
     <meta
       property="og:description"
-      content="Track monthly mess credits on Android & Web with real-time Google & Email cloud sync."
+      content="Track monthly mess credits on Android & Web with dark mode and live cloud sync."
     />
     <meta property="og:image" content="assets/icon-512.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('messledger_theme');
+          var dark =
+            saved === 'dark' ||
+            (saved !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="download.css?v=1" />
+    <link rel="stylesheet" href="download.css?v=2" />
   </head>
   <body>
     <div class="dl-nav-wrap">
@@ -33,13 +46,28 @@
           <img src="assets/logo.svg" alt="MessLedger logo" class="dl-brand-icon" />
           <div>
             <span class="dl-brand-title">MessLedger</span>
-            <span class="dl-brand-sub">Web &amp; Android Companion</span>
+            <span class="dl-brand-sub">Web and Android companion</span>
           </div>
         </a>
 
         <div class="dl-nav-actions">
-          <a href="#install-guide" class="dl-btn dl-btn-ghost dl-btn-guide">Install Guide</a>
-          <a href="./" class="dl-btn dl-btn-ghost">Open Web App</a>
+          <button
+            type="button"
+            class="dl-theme-btn"
+            id="dlThemeToggleBtn"
+            aria-label="Toggle dark mode"
+            title="Toggle dark mode"
+          >
+            <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+          <a href="#install-guide" class="dl-btn dl-btn-ghost dl-btn-guide">Install guide</a>
+          <a href="./" class="dl-btn dl-btn-ghost">Open web app</a>
         </div>
       </nav>
     </div>
@@ -49,56 +77,56 @@
       <section class="hero-grid" aria-labelledby="downloadHeroTitle">
         <div>
           <div class="hero-badge-row">
-            <span class="hero-pill"><span class="hero-dot"></span> Official Release v1.0.0</span>
-            <span class="hero-pill">Same Database &amp; Rules as Web</span>
+            <span class="hero-pill accent"><span class="hero-dot"></span> Release v1.1.0</span>
+            <span class="hero-pill">Dark mode and shared cloud sync</span>
           </div>
 
           <div class="hero-logo-lockup">
-            <img src="assets/logo.svg" alt="MessLedger App Icon" class="hero-app-icon" />
+            <img src="assets/logo.svg" alt="MessLedger app icon" class="hero-app-icon" />
             <h1 class="hero-title" id="downloadHeroTitle">
               MessLedger for <span>Android</span>
             </h1>
           </div>
 
           <p class="hero-copy">
-            Carry your monthly mess credit tracker everywhere. Check off meals with one tap, track
-            multiple servings, watch your daily allowance update live, and stay automatically synced
-            with the MessLedger website.
+            Check off meals with one tap, track extra servings, and follow your remaining daily
+            budget. Built to share the exact same database and monthly reset rules as the MessLedger
+            website.
           </p>
 
           <div class="hero-cta-row">
             <a
               id="downloadApkBtn"
-              href="https://github.com/architmishrabhf1246/mess-website/releases/download/v1.0.0/MessLedger-v1.0.0.apk"
-              download="MessLedger-v1.0.0.apk"
+              href="https://github.com/architmishrabhf1246/mess-website/releases/download/v1.1.0/MessLedger-v1.1.0.apk"
+              download="MessLedger-v1.1.0.apk"
               class="dl-btn dl-btn-primary dl-btn-lg"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              Download APK (17.85 MB)
+              Download APK (17.86 MB)
             </a>
-            <a href="./" class="dl-btn dl-btn-ghost dl-btn-lg">Use Web App</a>
+            <a href="./" class="dl-btn dl-btn-ghost dl-btn-lg">Open web app</a>
           </div>
 
-          <div class="spec-strip" aria-label="APK Specifications">
+          <div class="spec-strip" aria-label="APK specifications">
             <div class="spec-item">
               <span>Version</span>
-              <strong>v1.0.0</strong>
+              <strong>v1.1.0</strong>
             </div>
             <div class="spec-item">
-              <span>File Size</span>
-              <strong>17.85 MB</strong>
+              <span>Size</span>
+              <strong>17.86 MB</strong>
             </div>
             <div class="spec-item">
-              <span>Requires</span>
-              <strong>Android 7.0+</strong>
+              <span>Android</span>
+              <strong>7.0+ (API 24)</strong>
             </div>
             <div class="spec-item">
-              <span>Cloud Sync</span>
-              <strong>Google &amp; Email</strong>
+              <span>Sync</span>
+              <strong>Google and email</strong>
             </div>
           </div>
         </div>
@@ -112,15 +140,15 @@
                   <img src="assets/logo.svg" alt="" />
                   <div>
                     <div class="phone-topbar-title">MessLedger</div>
-                    <div class="phone-topbar-sub">Monthly Tracker • Live Sync</div>
+                    <div class="phone-topbar-sub">Monthly tracker • Synced</div>
                   </div>
                 </div>
-                <span class="phone-sync-tag">SYNCED</span>
+                <span class="phone-sync-tag">Live</span>
               </div>
 
               <div class="phone-body">
                 <div class="phone-card">
-                  <div class="phone-eyebrow">Remaining Credits</div>
+                  <div class="phone-eyebrow">Remaining credits</div>
                   <div class="phone-metric-row">
                     <span class="phone-metric">2,450</span>
                     <span style="font-size: 0.74rem; color: var(--text-muted)">Quota: 3,600</span>
@@ -129,20 +157,20 @@
                 </div>
 
                 <div class="phone-card">
-                  <div class="phone-eyebrow">Daily Allowance</div>
+                  <div class="phone-eyebrow">Daily allowance</div>
                   <div class="phone-metric-row">
-                    <strong style="font-size: 1.1rem; color: var(--text)">122.5 / day</strong>
+                    <strong style="font-size: 1.05rem; color: var(--text); font-variant-numeric: tabular-nums">122.5 / day</strong>
                     <span style="font-size: 0.72rem; color: var(--text-muted)">20 days left</span>
                   </div>
                 </div>
 
                 <div class="phone-card">
-                  <div class="phone-eyebrow">Today's Meals • 3 Per Swipe</div>
+                  <div class="phone-eyebrow">Meal checklist • 3 per swipe</div>
 
                   <div class="phone-meal-item">
                     <div>
                       <div class="phone-meal-name">Paneer Thali</div>
-                      <div class="phone-meal-rate">Lunch • 85 credits</div>
+                      <div class="phone-meal-rate">Lunch • 85 cr</div>
                     </div>
                     <span class="phone-stepper">− &nbsp; ×1 &nbsp; +</span>
                   </div>
@@ -150,15 +178,15 @@
                   <div class="phone-meal-item plain">
                     <div>
                       <div class="phone-meal-name">Masala Chai</div>
-                      <div class="phone-meal-rate">Beverage • 15 credits</div>
+                      <div class="phone-meal-rate">Beverage • 15 cr</div>
                     </div>
                     <span class="phone-stepper">− &nbsp; 0 &nbsp; +</span>
                   </div>
 
                   <div class="phone-meal-item plain">
                     <div>
-                      <div class="phone-meal-name">Poha &amp; Egg</div>
-                      <div class="phone-meal-rate">Breakfast • 45 credits</div>
+                      <div class="phone-meal-name">Poha and Egg</div>
+                      <div class="phone-meal-rate">Breakfast • 45 cr</div>
                     </div>
                     <span class="phone-stepper">− &nbsp; 0 &nbsp; +</span>
                   </div>
@@ -172,44 +200,67 @@
       <!-- Features -->
       <section class="section" aria-labelledby="featuresHeading">
         <div class="section-head">
-          <span class="section-eyebrow">Built for Speed &amp; Accuracy</span>
-          <h2 id="featuresHeading">Identical Rules Across Web &amp; Android</h2>
+          <span class="section-eyebrow">Consistent across devices</span>
+          <h2 id="featuresHeading">Identical rules on web and Android</h2>
         </div>
 
         <div class="feature-grid">
           <article class="info-card">
-            <div class="info-icon">01</div>
-            <h3>1st-of-Month Auto Reset</h3>
+            <div class="info-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </div>
+            <h3>1st-of-month reset</h3>
             <p>
-              Credits automatically reset to 0 on the 1st and past months archive into history,
-              while your entire food menu &amp; rates carry forward cleanly.
+              Credits reset to 0 on the 1st and past months archive automatically, while your saved
+              food items and rates carry forward intact.
             </p>
           </article>
 
           <article class="info-card">
-            <div class="info-icon">×+</div>
-            <h3>Instant Multi-Serving Steppers</h3>
+            <div class="info-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <line x1="12" y1="8" x2="12" y2="16" />
+                <line x1="8" y1="12" x2="16" y2="12" />
+              </svg>
+            </div>
+            <h3>Serving steppers</h3>
             <p>
-              Tap to log a meal or use the always-visible <strong>− 0 +</strong> counter for extra
-              servings. Removing a meal restores credits right away.
+              Log one meal with a checkbox or tap the − 0 + stepper for extra servings. Unchecking
+              restores the credits immediately.
             </p>
           </article>
 
           <article class="info-card">
-            <div class="info-icon">3P</div>
-            <h3>3-Per-Swipe Meal Checklist</h3>
+            <div class="info-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="4" rx="1" />
+                <rect x="3" y="10" width="18" height="4" rx="1" />
+                <rect x="3" y="16" width="18" height="4" rx="1" />
+              </svg>
+            </div>
+            <h3>Three-item swipe pages</h3>
             <p>
-              Browse your menu cleanly 3 items at a time with smooth horizontal swipes, category
-              tabs, search, and date selection.
+              Browse your menu three items at a time with horizontal swipes, category filters,
+              search, and date switching.
             </p>
           </article>
 
           <article class="info-card">
-            <div class="info-icon">☁</div>
-            <h3>Single Shared Account</h3>
+            <div class="info-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+              </svg>
+            </div>
+            <h3>Shared cloud account</h3>
             <p>
-              Log in with Google or your MessLedger email &amp; password to view and update the
-              exact same live dataset on both web and Android.
+              Sign in with Google or your MessLedger email to access the same live menu, quota, and
+              meal logs across phone and browser.
             </p>
           </article>
         </div>
@@ -218,36 +269,35 @@
       <!-- Installation Guide -->
       <section class="section" id="install-guide" aria-labelledby="installHeading">
         <div class="section-head">
-          <span class="section-eyebrow">3 Quick Steps</span>
-          <h2 id="installHeading">How to Install the APK on Android</h2>
+          <span class="section-eyebrow">Three steps</span>
+          <h2 id="installHeading">How to install the APK on Android</h2>
         </div>
 
         <div class="steps-grid">
           <article class="info-card">
             <span class="step-num">1</span>
-            <h3>Download the APK File</h3>
+            <h3>Download the APK</h3>
             <p>
-              Tap <strong>Download APK (17.85 MB)</strong> above to save
-              <code>MessLedger-v1.0.0.apk</code> to your device Downloads folder.
+              Tap <strong>Download APK (17.86 MB)</strong> above on your Android phone to save
+              <code>MessLedger-v1.1.0.apk</code>.
             </p>
           </article>
 
           <article class="info-card">
             <span class="step-num">2</span>
-            <h3>Allow App Install</h3>
+            <h3>Allow installation</h3>
             <p>
-              Open the downloaded file. If Android asks about unknown apps, tap
-              <strong>Settings &rarr; Allow from this source</strong>, then tap
-              <strong>Install</strong>.
+              Open the downloaded file. If prompted about unknown apps, open
+              <strong>Settings &rarr; Allow from this source</strong>, then install.
             </p>
           </article>
 
           <article class="info-card">
             <span class="step-num">3</span>
-            <h3>Sign In &amp; Sync</h3>
+            <h3>Sign in to sync</h3>
             <p>
-              Launch MessLedger and sign in with your website Google or Email account — all your
-              food rates, quota, and logs appear automatically.
+              Open MessLedger and sign in with your website Google or email account to load your
+              menu, remaining credits, and meal logs.
             </p>
           </article>
         </div>
@@ -257,45 +307,45 @@
       <section class="section" aria-labelledby="verifyHeading">
         <div class="verify-card">
           <div>
-            <span class="section-eyebrow">Package Verification</span>
-            <h2 id="verifyHeading" style="font-size: 1.2rem; margin-top: 4px">
-              Signed Release Details
+            <span class="section-eyebrow">Package verification</span>
+            <h2 id="verifyHeading" style="font-size: 1.15rem; margin-top: 4px">
+              Signed release details
             </h2>
           </div>
           <p style="margin: 0; font-size: 0.9rem; color: var(--text-muted)">
-            Package ID: <code>com.architmishra.messledger</code> &nbsp;•&nbsp; Release
-            <code>v1.0.0</code> &nbsp;•&nbsp; Min SDK <code>Android 7.0 (API 24)</code>
+            Package <code>com.architmishra.messledger</code> &nbsp;•&nbsp; Release
+            <code>v1.1.0</code> &nbsp;•&nbsp; Min SDK <code>Android 7.0 (API 24)</code>
           </p>
           <div class="checksum-row">
             <div>
-              <div class="phone-eyebrow" style="margin-bottom: 3px">APK SHA-256 Checksum</div>
+              <div class="phone-eyebrow" style="margin-bottom: 3px">APK SHA-256 checksum</div>
               <div class="checksum-code" id="sha256Text">
-                ffcad233b302771d1e6fba8547c387c5fb7acfc47368ae138c6e151216fcf36e
+                d56d7fa76c6dbb350e73825a3b42f9ba33c31697c389e213b134d426b64dcaba
               </div>
             </div>
             <button type="button" class="dl-btn dl-btn-ghost" id="copyShaBtn">Copy SHA-256</button>
           </div>
           <div>
             <button type="button" class="dl-btn dl-btn-ghost" id="copyLinkBtn">
-              Copy Direct APK Download Link
+              Copy direct APK link
             </button>
           </div>
         </div>
       </section>
 
       <footer class="dl-footer">
-        <span>MessLedger — Built for daily hostel &amp; mess credit tracking</span>
+        <span>MessLedger for Web and Android</span>
         <span>
           <a href="./" style="color: var(--accent); font-weight: 600; text-decoration: none"
-            >Web App</a
+            >Web app</a
           >
           &nbsp;•&nbsp;
           <a
-            href="https://github.com/architmishrabhf1246/mess-website/releases/tag/v1.0.0"
+            href="https://github.com/architmishrabhf1246/mess-website/releases/tag/v1.1.0"
             target="_blank"
             rel="noopener"
             style="color: var(--accent); font-weight: 600; text-decoration: none"
-            >GitHub Release</a
+            >GitHub release</a
           >
         </span>
       </footer>
@@ -305,6 +355,36 @@
 
     <script>
       (function () {
+        var THEME_KEY = 'messledger_theme';
+        var themeBtn = document.getElementById('dlThemeToggleBtn');
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+
+        function applyTheme(mode) {
+          var saved = mode || localStorage.getItem(THEME_KEY);
+          var effective =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.dataset.theme = effective;
+          if (themeMeta) {
+            themeMeta.setAttribute('content', effective === 'dark' ? '#0e1110' : '#0f766e');
+          }
+          if (themeBtn) {
+            themeBtn.setAttribute('aria-pressed', String(effective === 'dark'));
+          }
+        }
+
+        applyTheme();
+        if (themeBtn) {
+          themeBtn.addEventListener('click', function () {
+            var next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem(THEME_KEY, next);
+            applyTheme(next);
+          });
+        }
+
         var toast = document.getElementById('dlToast');
         var timer = null;
         function notify(msg) {

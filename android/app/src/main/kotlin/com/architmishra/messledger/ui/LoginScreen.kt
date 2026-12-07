@@ -19,15 +19,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -41,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -51,44 +53,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.architmishra.messledger.ui.theme.MessAccent
-import com.architmishra.messledger.ui.theme.MessBg
-import com.architmishra.messledger.ui.theme.MessBorder
-import com.architmishra.messledger.ui.theme.MessBorderStrong
-import com.architmishra.messledger.ui.theme.MessDanger
-import com.architmishra.messledger.ui.theme.MessDangerSoft
+import com.architmishra.messledger.ui.theme.MessColors
 import com.architmishra.messledger.ui.theme.MessLedgerTheme
-import com.architmishra.messledger.ui.theme.MessSurface
-import com.architmishra.messledger.ui.theme.MessSurfaceSubtle
-import com.architmishra.messledger.ui.theme.MessText
-import com.architmishra.messledger.ui.theme.MessTextMuted
 
 @Composable
 fun LoginScreen(
   isBusy: Boolean,
   errorText: String?,
+  isDarkTheme: Boolean = false,
+  onToggleTheme: () -> Unit = {},
   onGoogleClick: () -> Unit,
   onSignInEmail: (email: String, password: String) -> Unit,
   onSignUpEmail: (email: String, password: String, confirmPassword: String, name: String) -> Unit
 ) {
+  val c = MessColors.current
   var isNewUserMode by remember { mutableStateOf(false) }
   var email by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
   var confirmPassword by remember { mutableStateOf("") }
   var name by remember { mutableStateOf("") }
 
-  val bgBrush = Brush.verticalGradient(
-    colors = listOf(
-      Color(0xFFEEF5F3),
-      MessBg,
-      Color(0xFFFAF5EC)
-    )
-  )
-
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(bgBrush)
+      .background(c.bg)
       .safeDrawingPadding()
       .imePadding()
       .verticalScroll(rememberScrollState())
@@ -99,33 +87,52 @@ fun LoginScreen(
       modifier = Modifier
         .fillMaxWidth()
         .widthIn(max = 440.dp),
-      shape = RoundedCornerShape(18.dp),
-      color = MessSurface,
-      border = BorderStroke(1.dp, MessBorder),
-      shadowElevation = 6.dp
+      shape = RoundedCornerShape(16.dp),
+      color = c.surface,
+      border = BorderStroke(1.dp, c.border),
+      shadowElevation = 1.dp
     ) {
       Column(
         modifier = Modifier.padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
       ) {
-        // Brand Header
+        // Brand Header + Theme Toggle
         Row(
+          modifier = Modifier.fillMaxWidth(),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(14.dp)
+          horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-          MessBrandLogo(size = 48.dp, cornerRadius = 13.dp)
-          Column {
+          MessBrandLogo(size = 44.dp, cornerRadius = 12.dp)
+          Column(modifier = Modifier.weight(1f)) {
             Text(
               text = "MessLedger",
-              color = MessText,
-              fontSize = 22.sp,
-              fontWeight = FontWeight.ExtraBold
+              color = c.text,
+              fontSize = 20.sp,
+              fontWeight = FontWeight.SemiBold
             )
             Text(
-              text = "Synced with your website across devices",
-              color = MessTextMuted,
+              text = "Synced across web and Android",
+              color = c.textMuted,
               fontSize = 13.sp
             )
+          }
+          Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = c.surfaceSubtle,
+            border = BorderStroke(1.dp, c.border),
+            modifier = Modifier
+              .size(36.dp)
+              .clip(RoundedCornerShape(10.dp))
+              .clickable { onToggleTheme() }
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Icon(
+                imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                contentDescription = if (isDarkTheme) "Switch to light mode" else "Switch to dark mode",
+                tint = c.textMuted,
+                modifier = Modifier.size(18.dp)
+              )
+            }
           }
         }
 
@@ -136,32 +143,32 @@ fun LoginScreen(
           modifier = Modifier
             .fillMaxWidth()
             .height(48.dp),
-          shape = RoundedCornerShape(11.dp),
-          border = BorderStroke(1.dp, MessBorderStrong),
+          shape = RoundedCornerShape(10.dp),
+          border = BorderStroke(1.dp, c.borderStrong),
           colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = MessSurface,
-            contentColor = MessText
+            containerColor = c.surfaceSubtle,
+            contentColor = c.text
           ),
           contentPadding = PaddingValues(horizontal = 16.dp)
         ) {
           Box(
             modifier = Modifier
-              .size(22.dp)
-              .clip(CircleShape)
-              .background(Color(0xFFF3F4F6)),
+              .size(20.dp)
+              .clip(RoundedCornerShape(5.dp))
+              .background(c.surface),
             contentAlignment = Alignment.Center
           ) {
             Text(
               text = "G",
               color = Color(0xFF4285F4),
-              fontWeight = FontWeight.ExtraBold,
-              fontSize = 14.sp
+              fontWeight = FontWeight.Bold,
+              fontSize = 13.sp
             )
           }
           Spacer(modifier = Modifier.width(10.dp))
           Text(
             text = "Continue with Google",
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             fontSize = 15.sp
           )
         }
@@ -171,42 +178,42 @@ fun LoginScreen(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-          HorizontalDivider(modifier = Modifier.weight(1f), color = MessBorder)
+          HorizontalDivider(modifier = Modifier.weight(1f), color = c.border)
           Text(
-            text = "OR USE EMAIL & PASSWORD",
-            color = MessTextMuted,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.8.sp
+            text = "Or use email",
+            color = c.textMuted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
           )
-          HorizontalDivider(modifier = Modifier.weight(1f), color = MessBorder)
+          HorizontalDivider(modifier = Modifier.weight(1f), color = c.border)
         }
 
         // Existing User / New User segmented selector
         Surface(
           shape = RoundedCornerShape(10.dp),
-          color = MessSurfaceSubtle,
-          border = BorderStroke(1.dp, MessBorder),
+          color = c.surfaceSubtle,
+          border = BorderStroke(1.dp, c.border),
           modifier = Modifier.fillMaxWidth()
         ) {
-          Row(modifier = Modifier.padding(3.dp)) {
-            listOf(false to "Existing User", true to "New User (Sign Up)").forEach { (isSignUp, label) ->
+          Row(modifier = Modifier.padding(4.dp)) {
+            listOf(false to "Sign in", true to "New user").forEach { (isSignUp, label) ->
               val active = isNewUserMode == isSignUp
               Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = if (active) MessSurface else Color.Transparent,
-                shadowElevation = if (active) 1.dp else 0.dp,
+                color = if (active) c.segmentActiveBg else Color.Transparent,
+                shadowElevation = if (active && !c.isDark) 1.dp else 0.dp,
                 modifier = Modifier
                   .weight(1f)
+                  .clip(RoundedCornerShape(8.dp))
                   .clickable(enabled = !isBusy) { isNewUserMode = isSignUp }
               ) {
                 Text(
                   text = label,
-                  color = if (active) MessText else MessTextMuted,
+                  color = if (active) c.text else c.textMuted,
                   fontSize = 13.sp,
                   fontWeight = FontWeight.SemiBold,
                   textAlign = TextAlign.Center,
-                  modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp)
+                  modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp)
                 )
               }
             }
@@ -214,20 +221,25 @@ fun LoginScreen(
         }
 
         val fieldColors = OutlinedTextFieldDefaults.colors(
-          focusedBorderColor = MessAccent,
-          unfocusedBorderColor = MessBorderStrong,
-          focusedContainerColor = MessSurface,
-          unfocusedContainerColor = MessSurfaceSubtle,
-          focusedTextColor = MessText,
-          unfocusedTextColor = MessText
+          focusedBorderColor = c.accent,
+          unfocusedBorderColor = c.borderStrong,
+          focusedContainerColor = c.surface,
+          unfocusedContainerColor = c.surfaceSubtle,
+          focusedTextColor = c.text,
+          unfocusedTextColor = c.text,
+          focusedLabelColor = c.accent,
+          unfocusedLabelColor = c.textMuted,
+          focusedPlaceholderColor = c.textMuted,
+          unfocusedPlaceholderColor = c.textMuted,
+          cursorColor = c.accent
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
           if (isNewUserMode) {
             OutlinedTextField(
               value = name,
               onValueChange = { name = it },
-              label = { Text("Full Name") },
+              label = { Text("Full name") },
               placeholder = { Text("Your name") },
               singleLine = true,
               enabled = !isBusy,
@@ -241,7 +253,7 @@ fun LoginScreen(
           OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Email Address") },
+            label = { Text("Email address") },
             placeholder = { Text("you@example.com") },
             singleLine = true,
             enabled = !isBusy,
@@ -257,7 +269,7 @@ fun LoginScreen(
           OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text(if (isNewUserMode) "Create Password (6+ chars)" else "Password") },
+            label = { Text(if (isNewUserMode) "Password (6+ chars)" else "Password") },
             placeholder = { Text(if (isNewUserMode) "At least 6 characters" else "Enter password") },
             singleLine = true,
             enabled = !isBusy,
@@ -282,7 +294,7 @@ fun LoginScreen(
             OutlinedTextField(
               value = confirmPassword,
               onValueChange = { confirmPassword = it },
-              label = { Text("Confirm Password") },
+              label = { Text("Confirm password") },
               placeholder = { Text("Re-enter password") },
               singleLine = true,
               enabled = !isBusy,
@@ -308,15 +320,16 @@ fun LoginScreen(
         if (!errorText.isNullOrBlank()) {
           Surface(
             shape = RoundedCornerShape(8.dp),
-            color = MessDangerSoft,
+            color = c.dangerSoft,
+            border = BorderStroke(1.dp, c.dangerBorder),
             modifier = Modifier.fillMaxWidth()
           ) {
             Text(
               text = errorText,
-              color = MessDanger,
+              color = c.danger,
               fontSize = 13.sp,
               fontWeight = FontWeight.Medium,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             )
           }
         }
@@ -333,9 +346,9 @@ fun LoginScreen(
           modifier = Modifier
             .fillMaxWidth()
             .height(48.dp),
-          shape = RoundedCornerShape(11.dp),
+          shape = RoundedCornerShape(10.dp),
           colors = ButtonDefaults.buttonColors(
-            containerColor = MessAccent,
+            containerColor = c.accentDark,
             contentColor = Color.White
           )
         ) {
@@ -347,16 +360,16 @@ fun LoginScreen(
             )
           } else {
             Text(
-              text = if (isNewUserMode) "Create Account" else "Sign In with Email",
-              fontWeight = FontWeight.SemiBold,
+              text = if (isNewUserMode) "Create account" else "Sign in",
+              fontWeight = FontWeight.Medium,
               fontSize = 15.sp
             )
           }
         }
 
         Text(
-          text = "Already have data on the website? Open the website once, tap Sync to Cloud, and sign in here with the same account.",
-          color = MessTextMuted,
+          text = "Use the same account from the MessLedger website to view your saved menu and monthly credits.",
+          color = c.textMuted,
           fontSize = 12.sp,
           textAlign = TextAlign.Center,
           modifier = Modifier.fillMaxWidth()

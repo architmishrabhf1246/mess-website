@@ -11,7 +11,10 @@ import com.architmishra.messledger.ui.MessDashboardScreen
 import com.architmishra.messledger.ui.MessViewModel
 
 @Composable
-fun MainNavigation(viewModel: MessViewModel = viewModel()) {
+fun MainNavigation(
+  viewModel: MessViewModel = viewModel(),
+  isDarkTheme: Boolean = false
+) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
 
@@ -20,6 +23,8 @@ fun MainNavigation(viewModel: MessViewModel = viewModel()) {
       LoginScreen(
         isBusy = uiState.isAuthBusy,
         errorText = uiState.authError,
+        isDarkTheme = isDarkTheme,
+        onToggleTheme = { viewModel.toggleDarkLight(isDarkTheme) },
         onGoogleClick = { viewModel.signInWithGoogle(context) },
         onSignInEmail = { email, password ->
           viewModel.signInWithEmail(email, password)
@@ -31,6 +36,8 @@ fun MainNavigation(viewModel: MessViewModel = viewModel()) {
     } else {
       MessDashboardScreen(
         uiState = uiState,
+        isDarkTheme = isDarkTheme,
+        onToggleTheme = { viewModel.toggleDarkLight(isDarkTheme) },
         onSaveQuota = viewModel::saveMonthlyQuota,
         onToggleQuotaEditor = viewModel::toggleQuotaEditor,
         onDismissRolloverBanner = viewModel::dismissRolloverBanner,

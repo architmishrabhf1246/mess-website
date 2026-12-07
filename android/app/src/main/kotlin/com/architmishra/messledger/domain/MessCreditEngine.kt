@@ -120,7 +120,7 @@ object MessCreditEngine {
     val daysAfterToday = max(0, totalDaysInMonth - dayOfMonth)
 
     val quota = roundCredits(activeMonthRecord?.monthlyQuota ?: 0.0)
-    val quotaSet = activeMonthRecord?.quotaSetForMonth == true
+    val quotaSet = activeMonthRecord?.quotaSetForMonth == true || quota > 0.0
     val totalSpent = roundCredits(currentMonthLogs.sumOf { roundCredits(it.rate) })
     val spentToday = roundCredits(
       currentMonthLogs.filter { it.date == todayKey }.sumOf { roundCredits(it.rate) }

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -40,6 +39,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,6 +56,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,27 +82,8 @@ import com.architmishra.messledger.model.FoodItem
 import com.architmishra.messledger.model.MealCategory
 import com.architmishra.messledger.model.MealLog
 import com.architmishra.messledger.model.MonthHistorySummary
-import com.architmishra.messledger.ui.theme.MessAccent
-import com.architmishra.messledger.ui.theme.MessAccentSoft
-import com.architmishra.messledger.ui.theme.MessAmber
-import com.architmishra.messledger.ui.theme.MessAmberBorder
-import com.architmishra.messledger.ui.theme.MessAmberSoft
-import com.architmishra.messledger.ui.theme.MessAmberText
-import com.architmishra.messledger.ui.theme.MessBg
-import com.architmishra.messledger.ui.theme.MessBorder
-import com.architmishra.messledger.ui.theme.MessBorderStrong
-import com.architmishra.messledger.ui.theme.MessCheckedBg
-import com.architmishra.messledger.ui.theme.MessCheckedBorder
-import com.architmishra.messledger.ui.theme.MessDanger
-import com.architmishra.messledger.ui.theme.MessDangerBorder
-import com.architmishra.messledger.ui.theme.MessDangerSoft
+import com.architmishra.messledger.ui.theme.MessColors
 import com.architmishra.messledger.ui.theme.MessLedgerTheme
-import com.architmishra.messledger.ui.theme.MessPillBg
-import com.architmishra.messledger.ui.theme.MessSurface
-import com.architmishra.messledger.ui.theme.MessSurfaceSubtle
-import com.architmishra.messledger.ui.theme.MessText
-import com.architmishra.messledger.ui.theme.MessTextMuted
-import com.architmishra.messledger.ui.theme.MessTrackBg
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.abs
@@ -110,8 +93,28 @@ import kotlin.math.roundToInt
 private const val ITEMS_PER_PAGE = 3
 
 @Composable
+private fun messFieldColors(): TextFieldColors {
+  val c = MessColors.current
+  return OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = c.accent,
+    unfocusedBorderColor = c.borderStrong,
+    focusedContainerColor = c.surface,
+    unfocusedContainerColor = c.surfaceSubtle,
+    focusedTextColor = c.text,
+    unfocusedTextColor = c.text,
+    focusedLabelColor = c.accent,
+    unfocusedLabelColor = c.textMuted,
+    focusedPlaceholderColor = c.textMuted,
+    unfocusedPlaceholderColor = c.textMuted,
+    cursorColor = c.accent
+  )
+}
+
+@Composable
 fun MessDashboardScreen(
   uiState: MessUiState,
+  isDarkTheme: Boolean = false,
+  onToggleTheme: () -> Unit = {},
   onSaveQuota: (String) -> Unit,
   onToggleQuotaEditor: (Boolean) -> Unit,
   onDismissRolloverBanner: () -> Unit,
@@ -131,6 +134,7 @@ fun MessDashboardScreen(
   onSignOut: () -> Unit,
   onClearToast: () -> Unit
 ) {
+  val c = MessColors.current
   val snackbarHostState = remember { SnackbarHostState() }
   val listState = rememberLazyListState()
   val scope = rememberCoroutineScope()
@@ -166,11 +170,13 @@ fun MessDashboardScreen(
   }
 
   Scaffold(
-    containerColor = MessBg,
+    containerColor = c.bg,
     topBar = {
       PinnedTopBar(
         monthInfo = "${metrics.monthLabel} • Day ${metrics.dayOfMonth}/${metrics.totalDaysInMonth}",
         pastCount = uiState.pastMonths.size,
+        isDarkTheme = isDarkTheme,
+        onToggleTheme = onToggleTheme,
         onHistoryClick = { showHistoryDialog = true },
         onSignOutClick = onSignOut
       )
@@ -183,7 +189,7 @@ fun MessDashboardScreen(
         .fillMaxSize()
         .padding(innerPadding)
         .imePadding(),
-      contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
       // 1. User Account Chip
@@ -195,13 +201,13 @@ fun MessDashboardScreen(
         )
       }
 
-      // 2. 1st-of-month reset banner
-      if (!metrics.quotaSetForMonth && !uiState.rolloverBannerDismissed) {
+      // 2. 1st-of-month reset notice (only after cloud state loads, never flashes, dismisses for the whole month)
+      if (uiState.isLedgerLoaded && !metrics.quotaSetForMonth && !uiState.rolloverBannerDismissed) {
         item {
           Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = MessAmberSoft,
-            border = BorderStroke(1.dp, MessAmberBorder),
+            shape = RoundedCornerShape(12.dp),
+            color = c.amberSoft,
+            border = BorderStroke(1.dp, c.amberBorder),
             modifier = Modifier.fillMaxWidth()
           ) {
             Column(
@@ -209,23 +215,35 @@ fun MessDashboardScreen(
               verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
               Text(
-                text = "New Month Reset: Credits automatically reset to 0 on the 1st. Your saved food items carried forward — enter this month's quota below.",
-                color = MessAmberText,
+                text = "New month: credits reset to 0 and your food menu carried forward. Tap Set quota when ready.",
+                color = c.amberText,
                 fontSize = 13.sp,
                 lineHeight = 18.sp
               )
               Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
               ) {
                 OutlinedButton(
                   onClick = onDismissRolloverBanner,
                   shape = RoundedCornerShape(8.dp),
-                  border = BorderStroke(1.dp, MessAmberBorder),
+                  border = BorderStroke(1.dp, c.amberBorder),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                   modifier = Modifier.height(32.dp)
                 ) {
-                  Text("Dismiss", color = MessAmberText, fontSize = 12.sp)
+                  Text("Dismiss", color = c.amberText, fontSize = 12.sp)
+                }
+                Button(
+                  onClick = { onToggleQuotaEditor(true) },
+                  shape = RoundedCornerShape(8.dp),
+                  colors = ButtonDefaults.buttonColors(
+                    containerColor = c.accentDark,
+                    contentColor = Color.White
+                  ),
+                  contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                  modifier = Modifier.height(32.dp)
+                ) {
+                  Text("Set quota", fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
               }
             }
@@ -250,13 +268,10 @@ fun MessDashboardScreen(
 
       // 5. This Month Summary Card
       item {
-        MonthSummaryCard(
-          metrics = metrics,
-          savedItemsCount = uiState.foodItems.size
-        )
+        MonthSummaryCard(metrics = metrics, savedItemsCount = uiState.foodItems.size)
       }
 
-      // 6. Meal Checklist Card (3 items per swipeable page + quantity stepper)
+      // 6. Meal Checklist Card (3 items per swipeable page + always-visible stepper)
       item {
         MealChecklistCard(
           metrics = metrics,
@@ -274,26 +289,27 @@ fun MessDashboardScreen(
           onSelectToday = onSelectToday,
           onPickDate = {
             val parts = uiState.selectedDate.split("-")
-            val y = parts.getOrNull(0)?.toIntOrNull() ?: 2026
-            val m = (parts.getOrNull(1)?.toIntOrNull() ?: 1) - 1
-            val d = parts.getOrNull(2)?.toIntOrNull() ?: 1
+            val cal = Calendar.getInstance()
+            val y = parts.getOrNull(0)?.toIntOrNull() ?: cal.get(Calendar.YEAR)
+            val m = (parts.getOrNull(1)?.toIntOrNull() ?: (cal.get(Calendar.MONTH) + 1)) - 1
+            val d = parts.getOrNull(2)?.toIntOrNull() ?: cal.get(Calendar.DAY_OF_MONTH)
             val picker = DatePickerDialog(
               context,
-              { _, py, pm, pd ->
-                val picked = String.format(java.util.Locale.US, "%04d-%02d-%02d", py, pm + 1, pd)
-                onSetDate(picked)
+              { _, pickedYear, pickedMonth, pickedDay ->
+                val cPicked = Calendar.getInstance()
+                cPicked.clear()
+                cPicked.set(pickedYear, pickedMonth, pickedDay)
+                onSetDate(MessCreditEngine.dateKey(cPicked))
               },
-              y,
-              m,
-              d
+              y, m, d
             )
             val (minStr, maxStr) = MessCreditEngine.monthBounds(metrics.monthKey)
             fun toMillis(dateStr: String): Long {
               val p = dateStr.split("-")
-              val c = Calendar.getInstance()
-              c.clear()
-              c.set(p[0].toInt(), p[1].toInt() - 1, p[2].toInt())
-              return c.timeInMillis
+              val calMin = Calendar.getInstance()
+              calMin.clear()
+              calMin.set(p[0].toInt(), p[1].toInt() - 1, p[2].toInt())
+              return calMin.timeInMillis
             }
             picker.datePicker.minDate = toMillis(minStr)
             picker.datePicker.maxDate = toMillis(maxStr)
@@ -358,34 +374,37 @@ fun MessDashboardScreen(
 private fun PinnedTopBar(
   monthInfo: String,
   pastCount: Int,
+  isDarkTheme: Boolean,
+  onToggleTheme: () -> Unit,
   onHistoryClick: () -> Unit,
   onSignOutClick: () -> Unit
 ) {
+  val c = MessColors.current
   Surface(
-    color = MessSurface,
-    shadowElevation = 2.dp
+    color = c.surface,
+    shadowElevation = if (c.isDark) 0.dp else 1.dp
   ) {
     Column {
       Row(
         modifier = Modifier
           .fillMaxWidth()
           .statusBarsPadding()
-          .padding(horizontal = 12.dp, vertical = 10.dp),
+          .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
       ) {
-        MessBrandLogo(size = 38.dp, cornerRadius = 10.dp)
+        MessBrandLogo(size = 36.dp, cornerRadius = 10.dp)
         Column(modifier = Modifier.weight(1f)) {
           Text(
             text = "MessLedger",
-            color = MessText,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 17.sp,
+            color = c.text,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
             maxLines = 1
           )
           Text(
             text = monthInfo,
-            color = MessTextMuted,
+            color = c.textMuted,
             fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -393,45 +412,65 @@ private fun PinnedTopBar(
         }
 
         OutlinedButton(
+          onClick = onToggleTheme,
+          shape = RoundedCornerShape(9.dp),
+          border = BorderStroke(1.dp, c.border),
+          contentPadding = PaddingValues(0.dp),
+          modifier = Modifier.size(34.dp)
+        ) {
+          Icon(
+            imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+            contentDescription = if (isDarkTheme) "Light mode" else "Dark mode",
+            tint = c.text,
+            modifier = Modifier.size(16.dp)
+          )
+        }
+
+        OutlinedButton(
           onClick = onHistoryClick,
           shape = RoundedCornerShape(9.dp),
-          border = BorderStroke(1.dp, MessBorder),
+          border = BorderStroke(1.dp, c.border),
           contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
           modifier = Modifier.height(34.dp)
         ) {
           Icon(
             imageVector = Icons.Default.History,
-            contentDescription = "Past Months",
-            tint = MessText,
+            contentDescription = "Past months",
+            tint = c.text,
             modifier = Modifier.size(16.dp)
           )
           if (pastCount > 0) {
             Spacer(modifier = Modifier.width(4.dp))
-            Text(pastCount.toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MessAccent)
+            Text(
+              text = pastCount.toString(),
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = c.accent
+            )
           }
         }
 
         OutlinedButton(
           onClick = onSignOutClick,
           shape = RoundedCornerShape(9.dp),
-          border = BorderStroke(1.dp, MessDangerBorder),
+          border = BorderStroke(1.dp, c.dangerBorder),
           colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = MessDangerSoft,
-            contentColor = MessDanger
+            containerColor = c.dangerSoft,
+            contentColor = c.danger
           ),
           contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
           modifier = Modifier.height(34.dp)
         ) {
           Icon(
             imageVector = Icons.AutoMirrored.Filled.Logout,
-            contentDescription = "Log Out",
+            contentDescription = "Log out",
             modifier = Modifier.size(15.dp)
           )
-          Spacer(modifier = Modifier.width(5.dp))
-          Text("Log Out", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+          Spacer(modifier = Modifier.width(4.dp))
+          Text("Log out", fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
       }
-      HorizontalDivider(color = MessBorder)
+      HorizontalDivider(color = c.border)
     }
   }
 }
@@ -442,14 +481,15 @@ private fun UserAccountBanner(
   userEmail: String,
   onSignOutClick: () -> Unit
 ) {
+  val c = MessColors.current
   Surface(
     shape = RoundedCornerShape(12.dp),
-    color = MessSurface,
-    border = BorderStroke(1.dp, MessBorder),
+    color = c.surface,
+    border = BorderStroke(1.dp, c.border),
     modifier = Modifier.fillMaxWidth()
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -457,28 +497,28 @@ private fun UserAccountBanner(
         modifier = Modifier
           .size(30.dp)
           .clip(CircleShape)
-          .background(MessAccentSoft),
+          .background(c.accentSoft),
         contentAlignment = Alignment.Center
       ) {
         Text(
           text = (userName.ifBlank { userEmail }).take(1).uppercase(),
-          color = MessAccent,
-          fontWeight = FontWeight.Bold,
+          color = c.accent,
+          fontWeight = FontWeight.SemiBold,
           fontSize = 13.sp
         )
       }
       Column(modifier = Modifier.weight(1f)) {
         Text(
           text = userName,
-          color = MessText,
+          color = c.text,
           fontWeight = FontWeight.SemiBold,
           fontSize = 13.sp,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis
         )
         Text(
-          text = "$userEmail • Cloud Synced",
-          color = MessTextMuted,
+          text = "$userEmail • Cloud synced",
+          color = c.textMuted,
           fontSize = 11.sp,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis
@@ -486,9 +526,9 @@ private fun UserAccountBanner(
       }
       Text(
         text = "Switch",
-        color = MessAccent,
+        color = c.accent,
         fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
           .clip(RoundedCornerShape(6.dp))
           .clickable { onSignOutClick() }
@@ -502,23 +542,24 @@ private fun UserAccountBanner(
 private fun MessCard(
   modifier: Modifier = Modifier,
   topStripeColor: Color? = null,
-  borderColor: Color = MessBorder,
-  backgroundColor: Color = MessSurface,
+  borderColor: Color? = null,
+  backgroundColor: Color? = null,
   content: @Composable () -> Unit
 ) {
+  val c = MessColors.current
   Surface(
     modifier = modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(14.dp),
-    color = backgroundColor,
-    border = BorderStroke(1.dp, borderColor),
-    shadowElevation = 1.dp
+    shape = RoundedCornerShape(16.dp),
+    color = backgroundColor ?: c.surface,
+    border = BorderStroke(1.dp, borderColor ?: c.border),
+    shadowElevation = 0.dp
   ) {
     Column {
       if (topStripeColor != null) {
         Box(
           modifier = Modifier
             .fillMaxWidth()
-            .height(4.dp)
+            .height(3.dp)
             .background(topStripeColor)
         )
       }
@@ -539,21 +580,26 @@ private fun RemainingCreditsCard(
   onToggleQuotaEditor: (Boolean) -> Unit,
   onSaveQuota: (String) -> Unit
 ) {
+  val c = MessColors.current
   var quotaText by remember(metrics.quota, quotaEditorOpen) {
-    mutableStateOf(if (metrics.quotaSetForMonth) MessCreditEngine.formatCredits(metrics.quota).replace(",", "") else "")
+    mutableStateOf(
+      if (metrics.quotaSetForMonth) {
+        MessCreditEngine.formatCredits(metrics.quota).replace(",", "")
+      } else ""
+    )
   }
 
   val isOver = metrics.isOverBudget
   val fillRatio = metrics.spentPercent.coerceIn(0f, 1f)
   val barColor = when {
-    isOver || fillRatio >= 0.95f -> MessDanger
-    fillRatio >= 0.75f -> MessAmber
-    else -> MessAccent
+    isOver || fillRatio >= 0.95f -> c.danger
+    fillRatio >= 0.75f -> c.amber
+    else -> c.accent
   }
 
   MessCard(
-    topStripeColor = if (isOver) MessDanger else MessAccent,
-    borderColor = if (isOver) MessDangerBorder else MessBorder
+    topStripeColor = if (isOver) c.danger else c.accent,
+    borderColor = if (isOver) c.dangerBorder else c.border
   ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -561,22 +607,26 @@ private fun RemainingCreditsCard(
       verticalAlignment = Alignment.CenterVertically
     ) {
       Text(
-        text = "REMAINING CREDITS",
-        color = MessTextMuted,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp
+        text = "Remaining credits",
+        color = c.textMuted,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium
       )
       Text(
         text = if (quotaEditorOpen) {
-          if (metrics.quotaSetForMonth) "Cancel" else "Enter Quota"
+          "Close"
+        } else if (metrics.quotaSetForMonth) {
+          "Edit quota"
         } else {
-          "Edit Quota"
+          "Set quota"
         },
-        color = MessAccent,
+        color = c.accent,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clickable { onToggleQuotaEditor(!quotaEditorOpen) }
+        modifier = Modifier
+          .clip(RoundedCornerShape(6.dp))
+          .clickable { onToggleQuotaEditor(!quotaEditorOpen) }
+          .padding(horizontal = 6.dp, vertical = 2.dp)
       )
     }
 
@@ -586,14 +636,14 @@ private fun RemainingCreditsCard(
     ) {
       Text(
         text = MessCreditEngine.formatCredits(metrics.remaining),
-        color = if (isOver) MessDanger else MessText,
+        color = if (isOver) c.danger else c.text,
         fontSize = 30.sp,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Bold,
         style = TextStyle(fontFeatureSettings = "tnum")
       )
       Text(
         text = "credits",
-        color = MessTextMuted,
+        color = c.textMuted,
         fontSize = 14.sp,
         modifier = Modifier.padding(bottom = 4.dp)
       )
@@ -604,7 +654,7 @@ private fun RemainingCreditsCard(
         .fillMaxWidth()
         .height(8.dp)
         .clip(CircleShape)
-        .background(MessTrackBg)
+        .background(c.trackBg)
     ) {
       Box(
         modifier = Modifier
@@ -624,21 +674,21 @@ private fun RemainingCreditsCard(
     ) {
       Text(
         text = "Quota: ${MessCreditEngine.formatCredits(metrics.quota)}",
-        color = MessTextMuted,
+        color = c.textMuted,
         fontSize = 13.sp,
         style = TextStyle(fontFeatureSettings = "tnum")
       )
       Text(
         text = "Used: $usedPct%",
-        color = MessTextMuted,
+        color = c.textMuted,
         fontSize = 13.sp,
         style = TextStyle(fontFeatureSettings = "tnum")
       )
     }
 
     AnimatedVisibility(visible = quotaEditorOpen) {
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        HorizontalDivider(color = MessBorder)
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalDivider(color = c.border)
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -651,30 +701,24 @@ private fun RemainingCreditsCard(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             shape = RoundedCornerShape(10.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = MessAccent,
-              unfocusedBorderColor = MessBorderStrong,
-              focusedContainerColor = MessSurface,
-              unfocusedContainerColor = MessSurfaceSubtle
-            ),
+            colors = messFieldColors(),
             modifier = Modifier.weight(1f)
           )
           Button(
             onClick = { onSaveQuota(quotaText) },
             shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MessAccent),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = c.accentDark,
+              contentColor = Color.White
+            ),
             modifier = Modifier.height(52.dp)
           ) {
-            Text("Save", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("Save", fontWeight = FontWeight.Medium)
           }
         }
         Text(
-          text = if (metrics.quotaSetForMonth) {
-            "Resets automatically to 0 on the 1st of next month."
-          } else {
-            "Credits are 0 for the new month — enter your quota to begin."
-          },
-          color = MessTextMuted,
+          text = "Resets automatically to 0 on the 1st of next month.",
+          color = c.textMuted,
           fontSize = 12.sp
         )
       }
@@ -684,6 +728,7 @@ private fun RemainingCreditsCard(
 
 @Composable
 private fun DailyAllowanceCard(metrics: com.architmishra.messledger.model.CreditMetrics) {
+  val c = MessColors.current
   val dayWord = if (metrics.daysLeftIncludingToday == 1) "day" else "days"
   MessCard {
     Row(
@@ -692,19 +737,18 @@ private fun DailyAllowanceCard(metrics: com.architmishra.messledger.model.Credit
       verticalAlignment = Alignment.CenterVertically
     ) {
       Text(
-        text = "DAILY ALLOWANCE",
-        color = MessTextMuted,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp
+        text = "Daily allowance",
+        color = c.textMuted,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium
       )
-      Surface(shape = CircleShape, color = MessAccentSoft) {
+      Surface(shape = CircleShape, color = c.accentSoft) {
         Text(
           text = "${metrics.daysLeftIncludingToday} $dayWord left",
-          color = MessAccent,
+          color = c.accent,
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
       }
     }
@@ -715,14 +759,14 @@ private fun DailyAllowanceCard(metrics: com.architmishra.messledger.model.Credit
     ) {
       Text(
         text = MessCreditEngine.formatCredits(metrics.dailyAllowanceLive),
-        color = MessText,
+        color = c.text,
         fontSize = 30.sp,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Bold,
         style = TextStyle(fontFeatureSettings = "tnum")
       )
       Text(
         text = "/ day",
-        color = MessTextMuted,
+        color = c.textMuted,
         fontSize = 14.sp,
         modifier = Modifier.padding(bottom = 4.dp)
       )
@@ -730,32 +774,32 @@ private fun DailyAllowanceCard(metrics: com.architmishra.messledger.model.Credit
 
     Text(
       text = "${MessCreditEngine.formatCredits(max(0.0, metrics.remaining))} ÷ ${metrics.daysLeftIncludingToday} $dayWord left (incl. today)",
-      color = MessTextMuted,
+      color = c.textMuted,
       fontSize = 13.sp,
       style = TextStyle(fontFeatureSettings = "tnum")
     )
 
     Surface(
       shape = RoundedCornerShape(10.dp),
-      color = MessSurfaceSubtle,
-      border = BorderStroke(1.dp, MessBorder),
+      color = c.surfaceSubtle,
+      border = BorderStroke(1.dp, c.border),
       modifier = Modifier.fillMaxWidth()
     ) {
       Column(
         modifier = Modifier.padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
       ) {
-        PaceRow("Today's share", MessCreditEngine.formatCredits(metrics.todayAllowance), MessText)
-        PaceRow("Spent today", MessCreditEngine.formatCredits(metrics.spentToday), MessText)
-        HorizontalDivider(color = MessBorder)
+        PaceRow("Today's share", MessCreditEngine.formatCredits(metrics.todayAllowance), c.text)
+        PaceRow("Spent today", MessCreditEngine.formatCredits(metrics.spentToday), c.text)
+        HorizontalDivider(color = c.border)
         val overToday = metrics.remainingForToday < 0.0
         PaceRow(
           label = if (overToday) "Over today's share" else "Left for today",
           value = MessCreditEngine.formatCredits(abs(metrics.remainingForToday)),
           valueColor = when {
-            overToday -> MessDanger
-            metrics.quota > 0.0 -> MessAccent
-            else -> MessText
+            overToday -> c.danger
+            metrics.quota > 0.0 -> c.accent
+            else -> c.text
           },
           boldLabel = true
         )
@@ -771,21 +815,22 @@ private fun PaceRow(
   valueColor: Color,
   boldLabel: Boolean = false
 ) {
+  val c = MessColors.current
   Row(
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.SpaceBetween
   ) {
     Text(
       text = label,
-      color = if (boldLabel) MessText else MessTextMuted,
+      color = if (boldLabel) c.text else c.textMuted,
       fontSize = 13.sp,
-      fontWeight = if (boldLabel) FontWeight.SemiBold else FontWeight.Normal
+      fontWeight = if (boldLabel) FontWeight.Medium else FontWeight.Normal
     )
     Text(
       text = value,
       color = valueColor,
       fontSize = 13.sp,
-      fontWeight = FontWeight.Bold,
+      fontWeight = FontWeight.SemiBold,
       style = TextStyle(fontFeatureSettings = "tnum")
     )
   }
@@ -796,6 +841,7 @@ private fun MonthSummaryCard(
   metrics: com.architmishra.messledger.model.CreditMetrics,
   savedItemsCount: Int
 ) {
+  val c = MessColors.current
   MessCard {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -803,19 +849,18 @@ private fun MonthSummaryCard(
       verticalAlignment = Alignment.CenterVertically
     ) {
       Text(
-        text = "THIS MONTH",
-        color = MessTextMuted,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp
+        text = "This month",
+        color = c.textMuted,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium
       )
-      Surface(shape = CircleShape, color = MessPillBg) {
+      Surface(shape = CircleShape, color = c.pillBg) {
         Text(
           text = metrics.monthLabel,
-          color = MessTextMuted,
+          color = c.textMuted,
           fontSize = 12.sp,
-          fontWeight = FontWeight.SemiBold,
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+          fontWeight = FontWeight.Medium,
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
       }
     }
@@ -826,14 +871,14 @@ private fun MonthSummaryCard(
     ) {
       Text(
         text = MessCreditEngine.formatCredits(metrics.totalSpent),
-        color = MessText,
+        color = c.text,
         fontSize = 28.sp,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Bold,
         style = TextStyle(fontFeatureSettings = "tnum")
       )
       Text(
         text = "spent",
-        color = MessTextMuted,
+        color = c.textMuted,
         fontSize = 14.sp,
         modifier = Modifier.padding(bottom = 3.dp)
       )
@@ -841,20 +886,20 @@ private fun MonthSummaryCard(
 
     Row(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(6.dp)
+      horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
       SummaryStatTile(
-        label = "Meals Checked",
+        label = "Meals checked",
         value = metrics.mealCountThisMonth.toString(),
         modifier = Modifier.weight(1f)
       )
       SummaryStatTile(
-        label = "Saved Items",
+        label = "Saved items",
         value = savedItemsCount.toString(),
         modifier = Modifier.weight(1f)
       )
       SummaryStatTile(
-        label = "After Today / Day",
+        label = "After today / day",
         value = if (metrics.daysAfterToday > 0) {
           MessCreditEngine.formatCredits(metrics.perDayAfterToday)
         } else {
@@ -868,22 +913,23 @@ private fun MonthSummaryCard(
 
 @Composable
 private fun SummaryStatTile(label: String, value: String, modifier: Modifier = Modifier) {
+  val c = MessColors.current
   Surface(
     modifier = modifier,
     shape = RoundedCornerShape(10.dp),
-    color = MessSurfaceSubtle,
-    border = BorderStroke(1.dp, MessBorder)
+    color = c.surfaceSubtle,
+    border = BorderStroke(1.dp, c.border)
   ) {
     Column(
-      modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-      Text(text = label, color = MessTextMuted, fontSize = 11.sp, lineHeight = 14.sp)
+      Text(text = label, color = c.textMuted, fontSize = 11.sp, lineHeight = 14.sp)
       Text(
         text = value,
-        color = MessText,
+        color = c.text,
         fontSize = 15.sp,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         style = TextStyle(fontFeatureSettings = "tnum")
       )
     }
@@ -912,6 +958,7 @@ private fun MealChecklistCard(
   onEditItem: (FoodItem) -> Unit,
   onDeleteItem: (FoodItem) -> Unit
 ) {
+  val c = MessColors.current
   val (minDate, maxDate) = MessCreditEngine.monthBounds(metrics.monthKey)
   val pages = remember(filteredItems) { filteredItems.chunked(ITEMS_PER_PAGE) }
   val pageCount = max(1, pages.size)
@@ -925,61 +972,72 @@ private fun MealChecklistCard(
   }
 
   MessCard {
-    // Title + Quick + Add button
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically
     ) {
       Column(modifier = Modifier.weight(1f)) {
-        Text("Meal Checklist", color = MessText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Meal checklist", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text(
-          text = "Check a box or tap + for multiple servings.",
-          color = MessTextMuted,
+          text = "Check to log or use steppers for servings.",
+          color = c.textMuted,
           fontSize = 12.sp
         )
       }
-      Button(
+      OutlinedButton(
         onClick = onJumpToAdd,
         shape = RoundedCornerShape(9.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = MessAccent),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        border = BorderStroke(1.dp, c.borderStrong),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         modifier = Modifier.height(34.dp)
       ) {
-        Text("+ Add", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Icon(
+          imageVector = Icons.Default.Add,
+          contentDescription = null,
+          tint = c.accent,
+          modifier = Modifier.size(15.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text("Add item", color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
       }
     }
 
     // Date controls
     Row(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
       OutlinedButton(
         onClick = onPrevDate,
         enabled = selectedDate > minDate,
-        shape = RoundedCornerShape(9.dp),
-        border = BorderStroke(1.dp, MessBorder),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, c.border),
         contentPadding = PaddingValues(0.dp),
         modifier = Modifier.size(40.dp)
       ) {
-        Icon(Icons.Default.ChevronLeft, contentDescription = "Previous day", tint = MessText)
+        Icon(
+          Icons.Default.ChevronLeft,
+          contentDescription = "Previous day",
+          tint = if (selectedDate > minDate) c.text else c.textMuted
+        )
       }
 
       Surface(
-        shape = RoundedCornerShape(9.dp),
-        color = MessSurfaceSubtle,
-        border = BorderStroke(1.dp, MessBorderStrong),
+        shape = RoundedCornerShape(10.dp),
+        color = c.surfaceSubtle,
+        border = BorderStroke(1.dp, c.borderStrong),
         modifier = Modifier
           .weight(1f)
           .height(40.dp)
+          .clip(RoundedCornerShape(10.dp))
           .clickable { onPickDate() }
       ) {
         Box(contentAlignment = Alignment.Center) {
           Text(
             text = "${MessCreditEngine.friendlyDate(selectedDate)} ($selectedDate)",
-            color = MessText,
+            color = c.text,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -992,23 +1050,28 @@ private fun MealChecklistCard(
       OutlinedButton(
         onClick = onNextDate,
         enabled = selectedDate < maxDate,
-        shape = RoundedCornerShape(9.dp),
-        border = BorderStroke(1.dp, MessBorder),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, c.border),
         contentPadding = PaddingValues(0.dp),
         modifier = Modifier.size(40.dp)
       ) {
-        Icon(Icons.Default.ChevronRight, contentDescription = "Next day", tint = MessText)
+        Icon(
+          Icons.Default.ChevronRight,
+          contentDescription = "Next day",
+          tint = if (selectedDate < maxDate) c.text else c.textMuted
+        )
       }
 
       OutlinedButton(
         onClick = onSelectToday,
         enabled = selectedDate != metrics.todayKey,
-        shape = RoundedCornerShape(9.dp),
-        border = BorderStroke(1.dp, MessBorder),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, c.border),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
         contentPadding = PaddingValues(horizontal = 10.dp),
         modifier = Modifier.height(40.dp)
       ) {
-        Text("Today", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text("Today", fontSize = 12.sp, fontWeight = FontWeight.Medium)
       }
     }
 
@@ -1022,12 +1085,7 @@ private fun MealChecklistCard(
       placeholder = { Text("Search food items...") },
       singleLine = true,
       shape = RoundedCornerShape(10.dp),
-      colors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = MessAccent,
-        unfocusedBorderColor = MessBorderStrong,
-        focusedContainerColor = MessSurface,
-        unfocusedContainerColor = MessSurfaceSubtle
-      ),
+      colors = messFieldColors(),
       modifier = Modifier.fillMaxWidth()
     )
 
@@ -1037,25 +1095,27 @@ private fun MealChecklistCard(
       modifier = Modifier
         .fillMaxWidth()
         .horizontalScroll(rememberScrollState()),
-      horizontalArrangement = Arrangement.spacedBy(6.dp)
+      horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
       categories.forEach { cat ->
         val active = selectedCategory == cat
         Surface(
           shape = CircleShape,
-          color = if (active) MessAccent else MessSurfaceSubtle,
-          border = BorderStroke(1.dp, if (active) MessAccent else MessBorder),
-          modifier = Modifier.clickable {
-            onCategoryChange(cat)
-            scope.launch { pagerState.scrollToPage(0) }
-          }
+          color = if (active) c.accentDark else c.surfaceSubtle,
+          border = BorderStroke(1.dp, if (active) c.accentDark else c.border),
+          modifier = Modifier
+            .clip(CircleShape)
+            .clickable {
+              onCategoryChange(cat)
+              scope.launch { pagerState.scrollToPage(0) }
+            }
         ) {
           Text(
             text = cat,
-            color = if (active) Color.White else MessTextMuted,
+            color = if (active) Color.White else c.textMuted,
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
           )
         }
       }
@@ -1064,13 +1124,13 @@ private fun MealChecklistCard(
     // 3-items-per-swipeable-page HorizontalPager
     if (allItemsCount == 0) {
       EmptyStateBox(
-        title = "No food items added yet",
-        subtitle = "Add a meal and its rate in \"Add Food Item\" below — once added, just check its box or tap + for multiple servings."
+        title = "No food items yet",
+        subtitle = "Add a meal and rate below to start logging daily meals."
       )
     } else if (filteredItems.isEmpty()) {
       EmptyStateBox(
-        title = "No matching food items",
-        subtitle = "Try clearing your search or switching category."
+        title = "No matching items",
+        subtitle = "Clear your search or switch category."
       )
     } else {
       HorizontalPager(
@@ -1101,7 +1161,7 @@ private fun MealChecklistCard(
       }
 
       if (pages.size > 1) {
-        HorizontalDivider(color = MessBorder)
+        HorizontalDivider(color = c.border)
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -1111,11 +1171,13 @@ private fun MealChecklistCard(
             onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
             enabled = pagerState.currentPage > 0,
             shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, MessBorder),
+            border = BorderStroke(1.dp, c.border),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
             contentPadding = PaddingValues(horizontal = 10.dp),
             modifier = Modifier.height(34.dp)
           ) {
-            Text("‹ Prev", fontSize = 12.sp)
+            Icon(Icons.Default.ChevronLeft, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text("Prev", fontSize = 12.sp)
           }
 
           Row(
@@ -1126,18 +1188,18 @@ private fun MealChecklistCard(
               val active = i == pagerState.currentPage
               Box(
                 modifier = Modifier
-                  .height(7.dp)
-                  .width(if (active) 18.dp else 7.dp)
+                  .height(6.dp)
+                  .width(if (active) 18.dp else 6.dp)
                   .clip(CircleShape)
-                  .background(if (active) MessAccent else MessBorderStrong)
+                  .background(if (active) c.accent else c.borderStrong)
                   .clickable { scope.launch { pagerState.animateScrollToPage(i) } }
               )
             }
             Text(
               text = "${pagerState.currentPage + 1} / ${pages.size}",
-              color = MessTextMuted,
+              color = c.textMuted,
               fontSize = 12.sp,
-              fontWeight = FontWeight.SemiBold,
+              fontWeight = FontWeight.Medium,
               style = TextStyle(fontFeatureSettings = "tnum")
             )
           }
@@ -1146,11 +1208,13 @@ private fun MealChecklistCard(
             onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
             enabled = pagerState.currentPage < pages.size - 1,
             shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, MessBorder),
+            border = BorderStroke(1.dp, c.border),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
             contentPadding = PaddingValues(horizontal = 10.dp),
             modifier = Modifier.height(34.dp)
           ) {
-            Text("Next ›", fontSize = 12.sp)
+            Text("Next", fontSize = 12.sp)
+            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp))
           }
         }
       }
@@ -1169,11 +1233,12 @@ private fun MealRowCard(
   onEdit: () -> Unit,
   onDelete: () -> Unit
 ) {
+  val c = MessColors.current
   val isChecked = count > 0
   Surface(
     shape = RoundedCornerShape(10.dp),
-    color = if (isChecked) MessCheckedBg else MessSurface,
-    border = BorderStroke(1.dp, if (isChecked) MessCheckedBorder else MessBorder),
+    color = if (isChecked) c.checkedBg else c.surfaceSubtle,
+    border = BorderStroke(1.dp, if (isChecked) c.checkedBorder else c.border),
     modifier = Modifier.fillMaxWidth()
   ) {
     Column(
@@ -1187,15 +1252,14 @@ private fun MealRowCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
       ) {
-        // Custom Checkbox
         Box(
           modifier = Modifier
-            .size(24.dp)
+            .size(22.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(if (isChecked) MessAccent else Color.White)
+            .background(if (isChecked) c.accentDark else c.checkboxEmptyBg)
             .border(
-              width = 2.dp,
-              color = if (isChecked) MessAccent else MessBorderStrong,
+              width = 1.5.dp,
+              color = if (isChecked) c.accentDark else c.borderStrong,
               shape = RoundedCornerShape(6.dp)
             ),
           contentAlignment = Alignment.Center
@@ -1205,7 +1269,7 @@ private fun MealRowCard(
               imageVector = Icons.Default.Check,
               contentDescription = "Checked",
               tint = Color.White,
-              modifier = Modifier.size(16.dp)
+              modifier = Modifier.size(14.dp)
             )
           }
         }
@@ -1213,9 +1277,9 @@ private fun MealRowCard(
         Column(modifier = Modifier.weight(1f)) {
           Text(
             text = item.name,
-            color = MessText,
+            color = c.text,
             fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
           )
@@ -1223,20 +1287,20 @@ private fun MealRowCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
           ) {
-            Surface(shape = CircleShape, color = MessPillBg) {
+            Surface(shape = CircleShape, color = c.pillBg) {
               Text(
                 text = item.category,
-                color = MessTextMuted,
+                color = c.textMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
               )
             }
             if (isChecked) {
               val total = MessCreditEngine.roundCredits(item.rate * count)
               Text(
                 text = "-${MessCreditEngine.formatCredits(total)} on ${MessCreditEngine.friendlyDate(selectedDate)}",
-                color = MessTextMuted,
+                color = c.textMuted,
                 fontSize = 12.sp
               )
             }
@@ -1244,60 +1308,58 @@ private fun MealRowCard(
         }
       }
 
-      // Rate + Always-visible Quantity Stepper + Edit/Delete
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(start = 36.dp),
+          .padding(start = 34.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
       ) {
         Text(
           text = "${MessCreditEngine.formatCredits(item.rate)} cr",
-          color = if (isChecked) MessAccent else MessText,
+          color = if (isChecked) c.accent else c.text,
           fontSize = 14.sp,
-          fontWeight = FontWeight.Bold,
+          fontWeight = FontWeight.SemiBold,
           style = TextStyle(fontFeatureSettings = "tnum")
         )
 
-        // Quantity Stepper (always visible for ordering 2+ servings)
         Surface(
           shape = RoundedCornerShape(8.dp),
-          color = if (isChecked) Color.White else MessSurfaceSubtle,
-          border = BorderStroke(1.dp, if (isChecked) MessCheckedBorder else MessBorderStrong)
+          color = if (isChecked) c.stepperCheckedBg else c.surface,
+          border = BorderStroke(1.dp, if (isChecked) c.checkedBorder else c.borderStrong)
         ) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
               modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .clickable(enabled = count > 0) { onDecrement() },
               contentAlignment = Alignment.Center
             ) {
               Icon(
                 imageVector = Icons.Default.Remove,
                 contentDescription = "Decrease quantity",
-                tint = if (count > 0) MessAccent else MessBorderStrong,
+                tint = if (count > 0) c.accent else c.borderStrong,
                 modifier = Modifier.size(16.dp)
               )
             }
             Text(
               text = if (count > 0) "×$count" else "0",
-              color = if (isChecked) MessAccent else MessTextMuted,
+              color = if (isChecked) c.accent else c.textMuted,
               fontSize = 13.sp,
-              fontWeight = FontWeight.Bold,
+              fontWeight = FontWeight.SemiBold,
               style = TextStyle(fontFeatureSettings = "tnum"),
               modifier = Modifier.padding(horizontal = 8.dp)
             )
             Box(
               modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .clickable { onIncrement() },
               contentAlignment = Alignment.Center
             ) {
               Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = "Increase quantity",
-                tint = MessAccent,
+                tint = c.accent,
                 modifier = Modifier.size(16.dp)
               )
             }
@@ -1305,11 +1367,11 @@ private fun MealRowCard(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-          IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Default.Edit, contentDescription = "Edit", tint = MessTextMuted, modifier = Modifier.size(17.dp))
+          IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.Default.Edit, contentDescription = "Edit", tint = c.textMuted, modifier = Modifier.size(16.dp))
           }
-          IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Default.Close, contentDescription = "Delete", tint = MessDanger, modifier = Modifier.size(17.dp))
+          IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.Default.Close, contentDescription = "Delete", tint = c.danger, modifier = Modifier.size(16.dp))
           }
         }
       }
@@ -1323,25 +1385,19 @@ private fun AddFoodItemCard(
   todayKey: String,
   onAddFoodItem: (String, String, MealCategory, Boolean, Int) -> Unit
 ) {
+  val c = MessColors.current
   var name by remember { mutableStateOf("") }
   var rate by remember { mutableStateOf("") }
   var category by remember { mutableStateOf(MealCategory.Lunch) }
   var logNow by remember { mutableStateOf(false) }
   var initialQty by remember { mutableIntStateOf(1) }
 
-  val fieldColors = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = MessAccent,
-    unfocusedBorderColor = MessBorderStrong,
-    focusedContainerColor = MessSurface,
-    unfocusedContainerColor = MessSurfaceSubtle
-  )
-
   MessCard {
-    Column {
-      Text("Add Food Item", color = MessText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text("Add food item", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
       Text(
-        text = "Saved items & rates stay permanently across every month.",
-        color = MessTextMuted,
+        text = "Saved items carry forward across every month.",
+        color = c.textMuted,
         fontSize = 12.sp
       )
     }
@@ -1349,53 +1405,54 @@ private fun AddFoodItemCard(
     OutlinedTextField(
       value = name,
       onValueChange = { name = it },
-      label = { Text("Food / Meal Name") },
-      placeholder = { Text("e.g. Lunch Thali, Masala Dosa, Chai") },
+      label = { Text("Meal name") },
+      placeholder = { Text("e.g. Lunch Thali, Dosa, Chai") },
       singleLine = true,
       shape = RoundedCornerShape(10.dp),
-      colors = fieldColors,
+      colors = messFieldColors(),
       modifier = Modifier.fillMaxWidth()
     )
 
     OutlinedTextField(
       value = rate,
       onValueChange = { rate = it },
-      label = { Text("Rate (Credits)") },
+      label = { Text("Rate (credits)") },
       placeholder = { Text("e.g. 80") },
       singleLine = true,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
       shape = RoundedCornerShape(10.dp),
-      colors = fieldColors,
+      colors = messFieldColors(),
       modifier = Modifier.fillMaxWidth()
     )
 
-    Text("Category", color = MessTextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    Text("Category", color = c.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     Row(
       modifier = Modifier
         .fillMaxWidth()
         .horizontalScroll(rememberScrollState()),
-      horizontalArrangement = Arrangement.spacedBy(6.dp)
+      horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
       MealCategory.entries.forEach { cat ->
         val active = category == cat
         Surface(
           shape = CircleShape,
-          color = if (active) MessAccent else MessSurfaceSubtle,
-          border = BorderStroke(1.dp, if (active) MessAccent else MessBorder),
-          modifier = Modifier.clickable { category = cat }
+          color = if (active) c.accentDark else c.surfaceSubtle,
+          border = BorderStroke(1.dp, if (active) c.accentDark else c.border),
+          modifier = Modifier
+            .clip(CircleShape)
+            .clickable { category = cat }
         ) {
           Text(
             text = cat.label,
-            color = if (active) Color.White else MessTextMuted,
+            color = if (active) Color.White else c.textMuted,
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
           )
         }
       }
     }
 
-    // Optional check-off immediately + initial quantity
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
@@ -1412,23 +1469,23 @@ private fun AddFoodItemCard(
           modifier = Modifier
             .size(18.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(if (logNow) MessAccent else Color.White)
-            .border(1.5.dp, if (logNow) MessAccent else MessBorderStrong, RoundedCornerShape(4.dp)),
+            .background(if (logNow) c.accentDark else c.checkboxEmptyBg)
+            .border(1.5.dp, if (logNow) c.accentDark else c.borderStrong, RoundedCornerShape(4.dp)),
           contentAlignment = Alignment.Center
         ) {
           if (logNow) {
-            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
           }
         }
         val dateLabel = if (selectedDate == todayKey) "today" else MessCreditEngine.friendlyDate(selectedDate)
-        Text("Also check off for $dateLabel", color = MessTextMuted, fontSize = 13.sp)
+        Text("Also log for $dateLabel", color = c.textMuted, fontSize = 13.sp)
       }
 
       if (logNow) {
         Surface(
           shape = RoundedCornerShape(8.dp),
-          color = MessSurfaceSubtle,
-          border = BorderStroke(1.dp, MessBorderStrong)
+          color = c.surfaceSubtle,
+          border = BorderStroke(1.dp, c.borderStrong)
         ) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -1437,12 +1494,14 @@ private fun AddFoodItemCard(
                 .clickable { if (initialQty > 1) initialQty-- },
               contentAlignment = Alignment.Center
             ) {
-              Text("−", fontWeight = FontWeight.Bold, color = MessAccent)
+              Icon(Icons.Default.Remove, contentDescription = "Decrease", tint = c.accent, modifier = Modifier.size(14.dp))
             }
             Text(
               text = "Qty $initialQty",
+              color = c.text,
               fontSize = 12.sp,
-              fontWeight = FontWeight.Bold,
+              fontWeight = FontWeight.SemiBold,
+              style = TextStyle(fontFeatureSettings = "tnum"),
               modifier = Modifier.padding(horizontal = 6.dp)
             )
             Box(
@@ -1451,7 +1510,7 @@ private fun AddFoodItemCard(
                 .clickable { if (initialQty < 50) initialQty++ },
               contentAlignment = Alignment.Center
             ) {
-              Text("+", fontWeight = FontWeight.Bold, color = MessAccent)
+              Icon(Icons.Default.Add, contentDescription = "Increase", tint = c.accent, modifier = Modifier.size(14.dp))
             }
           }
         }
@@ -1472,9 +1531,12 @@ private fun AddFoodItemCard(
         .fillMaxWidth()
         .height(46.dp),
       shape = RoundedCornerShape(10.dp),
-      colors = ButtonDefaults.buttonColors(containerColor = MessAccent)
+      colors = ButtonDefaults.buttonColors(
+        containerColor = c.accentDark,
+        contentColor = Color.White
+      )
     ) {
-      Text("Add Food Item", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+      Text("Add food item", fontWeight = FontWeight.Medium, fontSize = 15.sp)
     }
   }
 }
@@ -1489,6 +1551,7 @@ private fun MealLogCard(
   onScopeChange: (LogScope) -> Unit,
   onRemoveLog: (MealLog) -> Unit
 ) {
+  val c = MessColors.current
   MessCard {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -1496,38 +1559,40 @@ private fun MealLogCard(
       verticalAlignment = Alignment.CenterVertically
     ) {
       Column(modifier = Modifier.weight(1f)) {
-        Text("Meal Log", color = MessText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Meal log", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text(
           text = if (logScope == LogScope.DAY) {
-            "Meals checked on ${MessCreditEngine.friendlyDate(selectedDate)}"
+            "Logged on ${MessCreditEngine.friendlyDate(selectedDate)}"
           } else {
-            "All meals checked in $monthLabel"
+            "All meals in $monthLabel"
           },
-          color = MessTextMuted,
+          color = c.textMuted,
           fontSize = 12.sp
         )
       }
 
       Surface(
         shape = RoundedCornerShape(9.dp),
-        color = MessSurfaceSubtle,
-        border = BorderStroke(1.dp, MessBorder)
+        color = c.surfaceSubtle,
+        border = BorderStroke(1.dp, c.border)
       ) {
-        Row(modifier = Modifier.padding(2.dp)) {
+        Row(modifier = Modifier.padding(3.dp)) {
           listOf(LogScope.DAY to "Day", LogScope.MONTH to "Month").forEach { (scopeVal, label) ->
             val active = logScope == scopeVal
             Surface(
               shape = RoundedCornerShape(7.dp),
-              color = if (active) Color.White else Color.Transparent,
-              shadowElevation = if (active) 1.dp else 0.dp,
-              modifier = Modifier.clickable { onScopeChange(scopeVal) }
+              color = if (active) c.segmentActiveBg else Color.Transparent,
+              shadowElevation = if (active && !c.isDark) 1.dp else 0.dp,
+              modifier = Modifier
+                .clip(RoundedCornerShape(7.dp))
+                .clickable { onScopeChange(scopeVal) }
             ) {
               Text(
                 text = label,
-                color = if (active) MessText else MessTextMuted,
+                color = if (active) c.text else c.textMuted,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
               )
             }
           }
@@ -1539,47 +1604,47 @@ private fun MealLogCard(
       val dateLabel = if (selectedDate == todayKey) "Today" else MessCreditEngine.friendlyDate(selectedDate)
       EmptyStateBox(
         title = "No meals checked",
-        subtitle = if (logScope == LogScope.DAY) "No meals checked for $dateLabel." else "No meals logged yet this month."
+        subtitle = if (logScope == LogScope.DAY) "No meals checked for $dateLabel." else "No meals logged this month."
       )
     } else {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         logs.take(50).forEach { log ->
           Surface(
             shape = RoundedCornerShape(10.dp),
-            color = MessSurfaceSubtle,
-            border = BorderStroke(1.dp, MessBorder),
+            color = c.surfaceSubtle,
+            border = BorderStroke(1.dp, c.border),
             modifier = Modifier.fillMaxWidth()
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween
             ) {
               Column(modifier = Modifier.weight(1f)) {
                 Text(
                   text = log.name,
-                  color = MessText,
+                  color = c.text,
                   fontSize = 14.sp,
-                  fontWeight = FontWeight.SemiBold,
+                  fontWeight = FontWeight.Medium,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis
                 )
                 Text(
                   text = "${MessCreditEngine.friendlyDate(log.date)} • ${log.category}",
-                  color = MessTextMuted,
+                  color = c.textMuted,
                   fontSize = 11.sp
                 )
               }
               Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                   text = "-${MessCreditEngine.formatCredits(log.rate)}",
-                  color = MessDanger,
+                  color = c.danger,
                   fontSize = 14.sp,
-                  fontWeight = FontWeight.Bold,
+                  fontWeight = FontWeight.SemiBold,
                   style = TextStyle(fontFeatureSettings = "tnum")
                 )
                 IconButton(onClick = { onRemoveLog(log) }, modifier = Modifier.size(32.dp)) {
-                  Icon(Icons.Default.Close, contentDescription = "Remove log", tint = MessDanger, modifier = Modifier.size(16.dp))
+                  Icon(Icons.Default.Close, contentDescription = "Remove log", tint = c.danger, modifier = Modifier.size(16.dp))
                 }
               }
             }
@@ -1592,19 +1657,20 @@ private fun MealLogCard(
 
 @Composable
 private fun EmptyStateBox(title: String, subtitle: String) {
+  val c = MessColors.current
   Surface(
     shape = RoundedCornerShape(10.dp),
-    color = MessSurfaceSubtle,
-    border = BorderStroke(1.dp, MessBorderStrong),
+    color = c.surfaceSubtle,
+    border = BorderStroke(1.dp, c.borderStrong),
     modifier = Modifier.fillMaxWidth()
   ) {
     Column(
-      modifier = Modifier.padding(horizontal = 16.dp, vertical = 22.dp),
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-      Text(title, color = MessText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-      Text(subtitle, color = MessTextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+      Text(title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+      Text(subtitle, color = c.textMuted, fontSize = 12.sp, lineHeight = 17.sp)
     }
   }
 }
@@ -1615,50 +1681,57 @@ private fun EditItemDialog(
   onDismiss: () -> Unit,
   onSave: (String, String, MealCategory) -> Unit
 ) {
+  val c = MessColors.current
   var name by remember(item) { mutableStateOf(item.name) }
   var rate by remember(item) { mutableStateOf(MessCreditEngine.formatCredits(item.rate).replace(",", "")) }
   var category by remember(item) { mutableStateOf(MealCategory.fromLabel(item.category)) }
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    containerColor = MessSurface,
-    title = { Text("Edit Food Item", fontWeight = FontWeight.Bold, color = MessText) },
+    containerColor = c.surface,
+    title = { Text("Edit food item", fontWeight = FontWeight.SemiBold, color = c.text) },
     text = {
-      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
           value = name,
           onValueChange = { name = it },
-          label = { Text("Food / Meal Name") },
+          label = { Text("Meal name") },
           singleLine = true,
+          colors = messFieldColors(),
+          shape = RoundedCornerShape(10.dp),
           modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
           value = rate,
           onValueChange = { rate = it },
-          label = { Text("Rate (Credits)") },
+          label = { Text("Rate (credits)") },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
           singleLine = true,
+          colors = messFieldColors(),
+          shape = RoundedCornerShape(10.dp),
           modifier = Modifier.fillMaxWidth()
         )
         Row(
           modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(6.dp)
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
           MealCategory.entries.forEach { cat ->
             val active = category == cat
             Surface(
               shape = CircleShape,
-              color = if (active) MessAccent else MessSurfaceSubtle,
-              border = BorderStroke(1.dp, if (active) MessAccent else MessBorder),
-              modifier = Modifier.clickable { category = cat }
+              color = if (active) c.accentDark else c.surfaceSubtle,
+              border = BorderStroke(1.dp, if (active) c.accentDark else c.border),
+              modifier = Modifier
+                .clip(CircleShape)
+                .clickable { category = cat }
             ) {
               Text(
                 text = cat.label,
-                color = if (active) Color.White else MessTextMuted,
+                color = if (active) Color.White else c.textMuted,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
               )
             }
@@ -1669,13 +1742,14 @@ private fun EditItemDialog(
     confirmButton = {
       Button(
         onClick = { onSave(name, rate, category) },
-        colors = ButtonDefaults.buttonColors(containerColor = MessAccent)
+        shape = RoundedCornerShape(8.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = c.accentDark, contentColor = Color.White)
       ) {
-        Text("Save Changes", color = Color.White)
+        Text("Save changes")
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) { Text("Cancel", color = MessTextMuted) }
+      TextButton(onClick = onDismiss) { Text("Cancel", color = c.textMuted) }
     }
   )
 }
@@ -1685,15 +1759,16 @@ private fun PastMonthsDialog(
   pastMonths: List<MonthHistorySummary>,
   onDismiss: () -> Unit
 ) {
+  val c = MessColors.current
   AlertDialog(
     onDismissRequest = onDismiss,
-    containerColor = MessSurface,
-    title = { Text("Past Months", fontWeight = FontWeight.Bold, color = MessText) },
+    containerColor = c.surface,
+    title = { Text("Past months", fontWeight = FontWeight.SemiBold, color = c.text) },
     text = {
       if (pastMonths.isEmpty()) {
         Text(
-          text = "No archived months yet. On the 1st of next month, your credits reset to 0 while saved food items carry forward.",
-          color = MessTextMuted,
+          text = "No archived months yet. On the 1st of next month, credits reset to 0 while saved food items carry forward.",
+          color = c.textMuted,
           fontSize = 13.sp
         )
       } else {
@@ -1701,28 +1776,44 @@ private fun PastMonthsDialog(
           pastMonths.forEach { entry ->
             Surface(
               shape = RoundedCornerShape(10.dp),
-              color = MessSurfaceSubtle,
-              border = BorderStroke(1.dp, MessBorder),
+              color = c.surfaceSubtle,
+              border = BorderStroke(1.dp, c.border),
               modifier = Modifier.fillMaxWidth()
             ) {
               Column(
-                modifier = Modifier.padding(10.dp),
+                modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
               ) {
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                  Text(entry.monthLabel, fontWeight = FontWeight.Bold, color = MessText)
-                  Text("${entry.mealCount} meals", fontSize = 12.sp, color = MessTextMuted)
+                  Text(entry.monthLabel, fontWeight = FontWeight.SemiBold, color = c.text)
+                  Text("${entry.mealCount} meals", fontSize = 12.sp, color = c.textMuted)
                 }
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                  Text("Quota: ${MessCreditEngine.formatCredits(entry.quota)}", fontSize = 12.sp, color = MessTextMuted)
-                  Text("Spent: ${MessCreditEngine.formatCredits(entry.spent)}", fontSize = 12.sp, color = MessTextMuted)
-                  Text("Left: ${MessCreditEngine.formatCredits(entry.remaining)}", fontSize = 12.sp, color = MessAccent, fontWeight = FontWeight.SemiBold)
+                  Text(
+                    "Quota: ${MessCreditEngine.formatCredits(entry.quota)}",
+                    fontSize = 12.sp,
+                    color = c.textMuted,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                  )
+                  Text(
+                    "Spent: ${MessCreditEngine.formatCredits(entry.spent)}",
+                    fontSize = 12.sp,
+                    color = c.textMuted,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                  )
+                  Text(
+                    "Left: ${MessCreditEngine.formatCredits(entry.remaining)}",
+                    fontSize = 12.sp,
+                    color = c.accent,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                  )
                 }
               }
             }
@@ -1733,9 +1824,10 @@ private fun PastMonthsDialog(
     confirmButton = {
       Button(
         onClick = onDismiss,
-        colors = ButtonDefaults.buttonColors(containerColor = MessAccent)
+        shape = RoundedCornerShape(8.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = c.accentDark, contentColor = Color.White)
       ) {
-        Text("Close", color = Color.White)
+        Text("Close")
       }
     }
   )

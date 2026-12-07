@@ -121,7 +121,7 @@
       version: 1,
       activeMonth: typeof rawState.activeMonth === 'string' ? rawState.activeMonth : base.activeMonth,
       monthlyQuota: roundCredits(rawState.monthlyQuota),
-      quotaSetForMonth: Boolean(rawState.quotaSetForMonth),
+      quotaSetForMonth: Boolean(rawState.quotaSetForMonth) || roundCredits(rawState.monthlyQuota) > 0,
       foodItems,
       logs,
       history

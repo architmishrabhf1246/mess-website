@@ -1,12 +1,13 @@
 package com.architmishra.messledger.ui
 
+import android.app.Application
 import android.content.Context
 import android.util.Patterns
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.architmishra.messledger.R
 import com.architmishra.messledger.data.MessFirebaseRepository
@@ -17,6 +18,7 @@ import com.architmishra.messledger.model.MealCategory
 import com.architmishra.messledger.model.MealLog
 import com.architmishra.messledger.model.MonthHistorySummary
 import com.architmishra.messledger.model.MonthRecord
+import com.architmishra.messledger.ui.theme.AppThemeMode
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -33,7 +35,9 @@ import java.util.Calendar
 enum class LogScope { DAY, MONTH }
 
 data class MessUiState(
+  val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
   val isAuthBusy: Boolean = false,
+  val isLedgerLoaded: Boolean = false,
   val userUid: String? = null,
   val userName: String = "",
   val userEmail: String = "",
@@ -46,21 +50,25 @@ data class MessUiState(
   val searchQuery: String = "",
   val selectedCategory: String = "All",
   val logScope: LogScope = LogScope.DAY,
-  val quotaEditorExpanded: Boolean = true,
+  val quotaEditorExpanded: Boolean = false,
   val rolloverBannerDismissed: Boolean = false,
   val toastMessage: String? = null
 )
 
-class MessViewModel(
-  private val repo: MessFirebaseRepository = MessFirebaseRepository()
-) : ViewModel() {
+class MessViewModel(application: Application) : AndroidViewModel(application) {
 
-  private val _uiState = MutableStateFlow(MessUiState())
+  private val repo: MessFirebaseRepository = MessFirebaseRepository()
+  private val prefs = application.getSharedPreferences("messledger_prefs", Context.MODE_PRIVATE)
+
+  private val _uiState = MutableStateFlow(
+    MessUiState(themeMode = readSavedThemeMode())
+  )
   val uiState: StateFlow<MessUiState> = _uiState.asStateFlow()
 
   private var ledgerJob: Job? = null
   private var latestMonths: List<MonthRecord> = emptyList()
   private var latestLogs: List<MealLog> = emptyList()
+  private var quotaEditorTouchedByUser: Boolean = false
 
   init {
     viewModelScope.launch {
@@ -70,18 +78,36 @@ class MessViewModel(
     }
   }
 
+  private fun readSavedThemeMode(): AppThemeMode {
+    val raw = prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.name)
+    return AppThemeMode.entries.firstOrNull { it.name == raw } ?: AppThemeMode.SYSTEM
+  }
+
+  private fun isRolloverDismissed(uid: String, monthKey: String): Boolean =
+    prefs.getBoolean("$KEY_ROLLOVER_DISMISSED_PREFIX${uid}_$monthKey", false)
+
+  fun toggleDarkLight(currentlyDark: Boolean) {
+    val next = if (currentlyDark) AppThemeMode.LIGHT else AppThemeMode.DARK
+    prefs.edit().putString(KEY_THEME_MODE, next.name).apply()
+    _uiState.update { it.copy(themeMode = next) }
+  }
+
   private fun onAuthUserChanged(user: FirebaseUser?) {
     ledgerJob?.cancel()
+    quotaEditorTouchedByUser = false
+    val currentTheme = _uiState.value.themeMode
+
     if (user == null) {
       latestMonths = emptyList()
       latestLogs = emptyList()
-      _uiState.value = MessUiState()
+      _uiState.value = MessUiState(themeMode = currentTheme)
       return
     }
 
     val email = user.email.orEmpty()
     val name = user.displayName?.takeIf { it.isNotBlank() }
       ?: email.substringBefore("@").ifBlank { "User" }
+    val activeMonthKey = MessCreditEngine.monthKey()
 
     _uiState.update {
       it.copy(
@@ -90,6 +116,9 @@ class MessViewModel(
         userEmail = email,
         authError = null,
         isAuthBusy = false,
+        isLedgerLoaded = false,
+        quotaEditorExpanded = false,
+        rolloverBannerDismissed = isRolloverDismissed(user.uid, activeMonthKey),
         selectedDate = MessCreditEngine.dateKey()
       )
     }
@@ -97,31 +126,36 @@ class MessViewModel(
     ledgerJob = viewModelScope.launch {
       repo.observeUserLedger(user.uid)
         .catch { err ->
-          _uiState.update { it.copy(toastMessage = err.message ?: "Sync error") }
+          _uiState.update {
+            it.copy(
+              isLedgerLoaded = true,
+              toastMessage = err.message ?: "Sync error"
+            )
+          }
         }
         .collect { snap ->
           latestMonths = snap.months
           latestLogs = snap.logs
           val now = Calendar.getInstance()
-          val activeMonthKey = MessCreditEngine.monthKey(now)
-          val activeMonthRec = snap.months.firstOrNull { it.monthKey == activeMonthKey }
+          val monthKey = MessCreditEngine.monthKey(now)
+          val activeMonthRec = snap.months.firstOrNull { it.monthKey == monthKey }
           val monthLogs = snap.logs.filter {
-            it.monthKey == activeMonthKey || it.date.startsWith(activeMonthKey)
+            it.monthKey == monthKey || it.date.startsWith(monthKey)
           }
           val metrics = MessCreditEngine.computeMetrics(activeMonthRec, monthLogs, now)
-          val past = MessCreditEngine.computePastMonths(activeMonthKey, snap.months, snap.logs)
+          val past = MessCreditEngine.computePastMonths(monthKey, snap.months, snap.logs)
 
           _uiState.update { curr ->
+            val keepEditorOpen = quotaEditorTouchedByUser && curr.quotaEditorExpanded
             curr.copy(
+              isLedgerLoaded = true,
               foodItems = snap.foodItems,
               currentMonthLogs = monthLogs,
               pastMonths = past,
               metrics = metrics,
-              quotaEditorExpanded = if (activeMonthRec?.quotaSetForMonth == true) {
-                curr.quotaEditorExpanded && curr.userUid == user.uid
-              } else {
-                true
-              }
+              quotaEditorExpanded = keepEditorOpen,
+              rolloverBannerDismissed = curr.rolloverBannerDismissed ||
+                isRolloverDismissed(user.uid, monthKey)
             )
           }
         }
@@ -161,7 +195,7 @@ class MessViewModel(
         _uiState.update {
           it.copy(
             isAuthBusy = false,
-            authError = "No Google account found on this device. Add one in device Settings / Play Store, or sign in with Email & Passcode below."
+            authError = "No Google account found on this device. Add one in Settings or sign in with Email."
           )
         }
       } catch (err: Exception) {
@@ -178,7 +212,7 @@ class MessViewModel(
   fun signInWithEmail(email: String, password: String) {
     val cleanEmail = email.trim()
     if (!Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
-      _uiState.update { it.copy(authError = "Please enter a valid email address.") }
+      _uiState.update { it.copy(authError = "Enter a valid email address.") }
       return
     }
     if (password.length < 6) {
@@ -200,7 +234,7 @@ class MessViewModel(
   fun registerWithEmail(email: String, password: String, confirmPassword: String, name: String) {
     val cleanEmail = email.trim()
     if (!Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
-      _uiState.update { it.copy(authError = "Please enter a valid email address.") }
+      _uiState.update { it.copy(authError = "Enter a valid email address.") }
       return
     }
     if (password.length < 6) {
@@ -228,10 +262,16 @@ class MessViewModel(
   }
 
   fun toggleQuotaEditor(open: Boolean) {
+    quotaEditorTouchedByUser = true
     _uiState.update { it.copy(quotaEditorExpanded = open) }
   }
 
   fun dismissRolloverBanner() {
+    val uid = _uiState.value.userUid
+    val monthKey = _uiState.value.metrics.monthKey
+    if (uid != null) {
+      prefs.edit().putBoolean("$KEY_ROLLOVER_DISMISSED_PREFIX${uid}_$monthKey", true).apply()
+    }
     _uiState.update { it.copy(rolloverBannerDismissed = true) }
   }
 
@@ -239,13 +279,14 @@ class MessViewModel(
     val uid = _uiState.value.userUid ?: return
     val quota = rawInput.trim().toDoubleOrNull()
     if (quota == null || quota < 0.0) {
-      showToast("Please enter a valid non-negative quota.")
+      showToast("Enter a valid non-negative quota.")
       return
     }
     val monthKey = _uiState.value.metrics.monthKey
     viewModelScope.launch {
       try {
         repo.saveMonthQuota(uid, monthKey, quota)
+        quotaEditorTouchedByUser = false
         _uiState.update { it.copy(quotaEditorExpanded = false) }
         showToast("Monthly quota set to ${MessCreditEngine.formatCredits(quota)} credits")
       } catch (err: Exception) {
@@ -280,9 +321,9 @@ class MessViewModel(
         if (logImmediately) {
           repo.createLogs(uid, created, dateKey, qty)
           val total = MessCreditEngine.roundCredits(created.rate * qty)
-          showToast("Added \"${created.name}\" ×$qty (-${MessCreditEngine.formatCredits(total)})")
+          showToast("Added ${created.name} ×$qty (-${MessCreditEngine.formatCredits(total)})")
         } else {
-          showToast("Added \"${created.name}\" (${MessCreditEngine.formatCredits(created.rate)} cr)")
+          showToast("Added ${created.name} (${MessCreditEngine.formatCredits(created.rate)} cr)")
         }
       } catch (err: Exception) {
         showToast(err.message ?: "Failed to add food item.")
@@ -313,7 +354,7 @@ class MessViewModel(
     viewModelScope.launch {
       try {
         repo.deleteFoodItem(uid, item.id)
-        showToast("Removed \"${item.name}\" from saved items")
+        showToast("Removed ${item.name}")
       } catch (err: Exception) {
         showToast(err.message ?: "Failed to remove item.")
       }
@@ -428,5 +469,10 @@ class MessViewModel(
 
   private fun showToast(msg: String) {
     _uiState.update { it.copy(toastMessage = msg) }
+  }
+
+  companion object {
+    private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_ROLLOVER_DISMISSED_PREFIX = "rollover_dismissed_"
   }
 }

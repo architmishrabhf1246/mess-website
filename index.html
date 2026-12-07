@@ -6,21 +6,34 @@
     <meta name="theme-color" content="#0f766e" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>MessLedger — Monthly Meal Credit Tracker</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('messledger_theme');
+          var dark =
+            saved === 'dark' ||
+            (saved !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=15" />
-    <script defer src="config.js?v=15"></script>
-    <script defer src="authEngine.js?v=15"></script>
-    <script defer src="creditEngine.js?v=15"></script>
-    <script type="module" src="firebaseSync.js?v=15"></script>
-    <script defer src="app.js?v=15"></script>
+    <link rel="stylesheet" href="styles.css?v=16" />
+    <script defer src="config.js?v=16"></script>
+    <script defer src="authEngine.js?v=16"></script>
+    <script defer src="creditEngine.js?v=16"></script>
+    <script type="module" src="firebaseSync.js?v=16"></script>
+    <script defer src="app.js?v=16"></script>
   </head>
   <body>
     <!-- Login View -->
@@ -30,10 +43,25 @@
           <div class="brand-mark" aria-hidden="true">
             <img src="assets/logo.svg" alt="" class="brand-logo-img" />
           </div>
-          <div>
+          <div class="login-brand-copy">
             <h1 id="loginTitle">MessLedger</h1>
             <p class="subtitle">Track your monthly meal credits, food rates, and daily budget.</p>
           </div>
+          <button
+            type="button"
+            class="theme-toggle-btn"
+            id="loginThemeToggleBtn"
+            aria-label="Toggle dark mode"
+            title="Toggle dark mode"
+          >
+            <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
         </div>
 
         <!-- Google Sign-In -->
@@ -157,6 +185,21 @@
               <span id="userEmailText">—</span>
             </div>
           </div>
+          <button
+            type="button"
+            class="theme-toggle-btn"
+            id="appThemeToggleBtn"
+            aria-label="Toggle dark mode"
+            title="Toggle dark mode"
+          >
+            <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
           <button type="button" class="btn btn-ghost" id="historyBtn">
             Past Months
             <span class="pill-count" id="historyCountBadge" hidden>0</span>

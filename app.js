@@ -19,8 +19,55 @@
   let totalChecklistPages = 1;
   let checklistScrollTimer = null;
   let logScope = 'date'; // 'date' | 'month'
-  let quotaFormOpen = true;
+  let quotaFormOpen = false;
+  let quotaFormTouched = false;
   let toastTimer = null;
+
+  // Theme DOM & Helpers
+  const THEME_STORAGE_KEY = 'messledger_theme';
+  const loginThemeToggleBtn = document.getElementById('loginThemeToggleBtn');
+  const appThemeToggleBtn = document.getElementById('appThemeToggleBtn');
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+
+  function resolveEffectiveTheme() {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
+  }
+
+  function applyTheme(mode) {
+    const effective = mode || resolveEffectiveTheme();
+    document.documentElement.dataset.theme = effective;
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', effective === 'dark' ? '#0e1110' : '#0f766e');
+    }
+    const isDark = effective === 'dark';
+    [loginThemeToggleBtn, appThemeToggleBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', String(isDark));
+      btn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    });
+  }
+
+  function toggleTheme() {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+    applyTheme(next);
+  }
+
+  applyTheme();
+  if (loginThemeToggleBtn) loginThemeToggleBtn.addEventListener('click', toggleTheme);
+  if (appThemeToggleBtn) appThemeToggleBtn.addEventListener('click', toggleTheme);
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemThemeChange = () => {
+      if (!localStorage.getItem(THEME_STORAGE_KEY)) applyTheme();
+    };
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onSystemThemeChange);
+  }
 
   // Login DOM
   const loginView = document.getElementById('loginView');
@@ -314,7 +361,9 @@
       version: 1,
       activeMonth: activeMonthKey,
       monthlyQuota: CE.roundCredits(activeMonthDoc ? activeMonthDoc.monthlyQuota : 0),
-      quotaSetForMonth: Boolean(activeMonthDoc && activeMonthDoc.quotaSetForMonth),
+      quotaSetForMonth: Boolean(
+        activeMonthDoc && (activeMonthDoc.quotaSetForMonth || Number(activeMonthDoc.monthlyQuota) > 0)
+      ),
       foodItems: remote.foodItems.map((item) => ({
         id: item.id,
         name: item.name,
@@ -335,8 +384,8 @@
     };
 
     saveState(nextState);
-    if (document.activeElement !== quotaInput) {
-      quotaFormOpen = !nextState.quotaSetForMonth;
+    if (!quotaFormTouched && document.activeElement !== quotaInput) {
+      quotaFormOpen = false;
     }
     renderUserChip();
     render();
@@ -373,7 +422,8 @@
     activeCategory = 'All';
     searchQuery = '';
     itemSearchInput.value = '';
-    quotaFormOpen = !state.quotaSetForMonth;
+    quotaFormTouched = false;
+    quotaFormOpen = false;
 
     loginErrorText.hidden = true;
     loginView.hidden = true;
@@ -552,11 +602,11 @@
     if (res.rolledOver) {
       saveState(res.state);
       selectedDate = CE.getDateKey(now);
-      quotaFormOpen = true;
-      sessionStorage.setItem(`mess_just_rolled_over:${currentAccount.email}`, res.state.activeMonth);
+      quotaFormOpen = false;
+      localStorage.setItem(`mess_just_rolled_over:${currentAccount.email}`, res.state.activeMonth);
       render();
       if (showNotification) {
-        showToast('1st of the month! Credits reset to 0 — enter your new quota.');
+        showToast('New month: credits reset to 0.');
       }
     }
   }
@@ -611,8 +661,10 @@
     headerMonthInfo.textContent = `${metrics.monthLabel} • Day ${metrics.dayOfMonth} of ${metrics.totalDaysInMonth} • Resets on the 1st`;
 
     const rolledOverFlag =
-      sessionStorage.getItem(`mess_just_rolled_over:${currentAccount.email}`) === state.activeMonth;
-    rolloverBanner.hidden = !(rolledOverFlag && !state.quotaSetForMonth);
+      localStorage.getItem(`mess_just_rolled_over:${currentAccount.email}`) === state.activeMonth;
+    const dismissedRollover =
+      localStorage.getItem(`mess_rollover_dismissed:${currentAccount.email}`) === state.activeMonth;
+    rolloverBanner.hidden = !(rolledOverFlag && !state.quotaSetForMonth && !dismissedRollover);
 
     cloudConnectBanner.hidden = Boolean(cloudUid);
     legacyMigrateBanner.hidden = !hasLegacyDataAvailable(currentAccount.email);
@@ -634,10 +686,10 @@
     }
 
     editQuotaToggleBtn.textContent = quotaFormOpen
-      ? state.quotaSetForMonth
-        ? 'Cancel'
-        : 'Enter Quota'
-      : 'Edit Quota';
+      ? 'Close'
+      : state.quotaSetForMonth
+        ? 'Edit quota'
+        : 'Set quota';
     quotaForm.hidden = !quotaFormOpen;
     if (quotaFormOpen && document.activeElement !== quotaInput) {
       quotaInput.value = state.quotaSetForMonth ? String(metrics.quota) : '';
@@ -1230,13 +1282,15 @@
   // --- Event Listeners: Tracker ---
 
   dismissBannerBtn.addEventListener('click', () => {
-    if (currentAccount) {
-      sessionStorage.removeItem(`mess_just_rolled_over:${currentAccount.email}`);
+    if (currentAccount && state) {
+      localStorage.setItem(`mess_rollover_dismissed:${currentAccount.email}`, state.activeMonth);
+      localStorage.removeItem(`mess_just_rolled_over:${currentAccount.email}`);
     }
     rolloverBanner.hidden = true;
   });
 
   editQuotaToggleBtn.addEventListener('click', () => {
+    quotaFormTouched = true;
     quotaFormOpen = !quotaFormOpen;
     render();
     if (quotaFormOpen) quotaInput.focus();
@@ -1251,9 +1305,11 @@
     }
     const next = CE.setMonthlyQuota(state, rawVal, new Date());
     saveState(next);
+    quotaFormTouched = false;
     quotaFormOpen = false;
     if (currentAccount) {
-      sessionStorage.removeItem(`mess_just_rolled_over:${currentAccount.email}`);
+      localStorage.removeItem(`mess_just_rolled_over:${currentAccount.email}`);
+      localStorage.setItem(`mess_rollover_dismissed:${currentAccount.email}`, next.activeMonth);
     }
     render();
     cloudSync((uid) => window.MessCloud.saveMonthQuota(uid, next.activeMonth, next.monthlyQuota, true));
